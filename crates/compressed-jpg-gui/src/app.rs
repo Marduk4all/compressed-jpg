@@ -56,7 +56,7 @@ pub struct App {
     rx: Option<Receiver<Msg>>,
     cancel: CancelToken,
     /// Flaggen der Sprachumschaltung (beim ersten Frame geladen).
-    flags: Option<[egui::TextureHandle; 2]>,
+    flags: Option<(f32, [egui::TextureHandle; 2])>,
     /// Programm-Icon für die Kopfzeile (beim ersten Frame geladen).
     logo: Option<egui::TextureHandle>,
     /// Feineinstellungen vom Profil abweichend?

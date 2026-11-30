@@ -2,7 +2,7 @@
 //! Herkunft: Compressed PDF, `crates/compressed-pdf-gui/src/app.rs`, Panel "top" (MIT OR Apache-2.0).
 //!
 //! Einbau: Felder `logo: Option<egui::TextureHandle>` und
-//! `flags: Option<[egui::TextureHandle; 2]>` im `App`-Struct, dann in `ui()`
+//! `flags: Option<(f32, [egui::TextureHandle; 2])>` im `App`-Struct, dann in `ui()`
 //! vor dem `CentralPanel` aufrufen: `header(ui, &mut self.lang, &mut self.logo, &mut self.flags);`
 //! Untertitel und Erklärung (DE, EN) projektspezifisch anpassen.
 
@@ -16,7 +16,7 @@ pub fn header(
     ui: &mut egui::Ui,
     lang: &mut Lang,
     logo: &mut Option<egui::TextureHandle>,
-    flags: &mut Option<[egui::TextureHandle; 2]>,
+    flags: &mut Option<(f32, [egui::TextureHandle; 2])>,
 ) {
     let l = *lang;
     egui::Panel::top("top").show(ui, |ui| {
@@ -68,20 +68,27 @@ pub fn header(
 
             // 4. Rechts: Sprachumschaltung mit Flaggen, Trenner, Website-Link
             ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                let flags = flags.get_or_insert_with(|| {
+                // Flaggen pixelgenau in der Auflösung des Bildschirms zeichnen
+                // (12 pt hoch); bei anderer Bildschirmdichte neu erzeugen.
+                let ppp = ui.ctx().pixels_per_point();
+                if flags.as_ref().is_none_or(|(p, _)| *p != ppp) {
+                    let h_px = (12.0 * ppp).round().max(1.0) as usize;
                     let opts = egui::TextureOptions::LINEAR;
-                    [
-                        ui.ctx().load_texture("flag-de", crate::flags::image(Lang::De, 36), opts),
-                        ui.ctx().load_texture("flag-en", crate::flags::image(Lang::En, 36), opts),
-                    ]
-                });
+                    *flags = Some((
+                        ppp,
+                        [
+                            ui.ctx().load_texture("flag-de", crate::flags::image(Lang::De, h_px), opts),
+                            ui.ctx().load_texture("flag-en", crate::flags::image(Lang::En, h_px), opts),
+                        ],
+                    ));
+                }
+                let Some((_, flags)) = flags.as_ref() else { return };
                 for (lg, label, tip, tex) in
                     [(Lang::De, "DE", "Deutsch", &flags[0]), (Lang::En, "EN", "English", &flags[1])]
                 {
-                    let h = 12.0;
-                    let img = egui::Image::new(tex)
-                        .fit_to_exact_size(egui::vec2(h * crate::flags::aspect(lg), h))
-                        .corner_radius(2.0);
+                    // Anzeigegröße = Texturgröße in Bildschirmpixeln → 1:1, keine Skalierung
+                    let size = tex.size_vec2() / ppp;
+                    let img = egui::Image::new(tex).fit_to_exact_size(size).corner_radius(2.0);
                     if ui.add(egui::Button::selectable(*lang == lg, (img, label))).on_hover_text(tip).clicked() {
                         *lang = lg;
                     }
