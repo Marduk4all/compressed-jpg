@@ -37,7 +37,7 @@ pub fn header(
             ui.vertical(|ui| {
                 ui.spacing_mut().item_spacing.y = 0.0;
                 ui.horizontal(|ui| {
-                    ui.label(RichText::new(APP_NAME).size(28.0).strong().color(theme::ACCENT));
+                    bold_text(ui, APP_NAME, 28.0, theme::ACCENT);
                     // Programmversion, klein neben dem Namen
                     ui.label(RichText::new(format!("v{}", crate::app::VERSION)).small().weak())
                         .on_hover_text(l.t("Programmversion", "Program version"));
@@ -91,4 +91,23 @@ pub fn header(
             });
         });
     });
+}
+
+/// Fetter Text. Die eingebaute egui-Schrift gibt es nur als „Ubuntu Light“;
+/// statt eine weitere Schrift einzubetten, wird der Text mit kleinem
+/// waagerechtem Versatz mehrfach gezeichnet (künstliches Fett).
+fn bold_text(ui: &mut egui::Ui, text: &str, size: f32, color: egui::Color32) {
+    let galley =
+        ui.painter()
+            .layout_no_wrap(text.to_string(), egui::FontId::proportional(size), color);
+    let extra = size * 0.06;
+    let (rect, resp) =
+        ui.allocate_exact_size(galley.size() + egui::vec2(extra, 0.0), egui::Sense::hover());
+    let steps = 4;
+    for k in 0..=steps {
+        let dx = extra * k as f32 / steps as f32;
+        ui.painter()
+            .galley(rect.min + egui::vec2(dx, 0.0), galley.clone(), color);
+    }
+    resp.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Label, true, text));
 }
