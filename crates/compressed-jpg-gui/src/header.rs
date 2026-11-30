@@ -21,36 +21,45 @@ pub fn header(
     let l = *lang;
     egui::Panel::top("top").show(ui, |ui| {
         ui.horizontal(|ui| {
-            // 1. App-Icon, 30 px
+            // 1. App-Icon
             let logo = logo.get_or_insert_with(|| {
                 let img = eframe::icon_data::from_png_bytes(include_bytes!("../../../assets/icon-256.png"))
                     .map(|d| egui::ColorImage::from_rgba_unmultiplied([d.width as usize, d.height as usize], &d.rgba))
                     .unwrap_or_else(|_| egui::ColorImage::new([1, 1], vec![egui::Color32::TRANSPARENT]));
                 ui.ctx().load_texture("app-icon", img, egui::TextureOptions::LINEAR)
             });
-            ui.add(egui::Image::new(&*logo).fit_to_exact_size(egui::vec2(30.0, 30.0)));
+            // Größer als in den Geschwisterprojekten (Wunsch des Inhabers):
+            // Icon 56 px, Titel 28 pt, Untertitel in eigener Zeile darunter.
+            ui.add(egui::Image::new(&*logo).fit_to_exact_size(egui::vec2(56.0, 56.0)));
+            ui.add_space(4.0);
 
-            // 2. Name, 3. Untertitel mit Erklärung beim Darüberfahren
-            ui.label(RichText::new(APP_NAME).heading().strong().color(theme::ACCENT));
-            // Programmversion, klein neben dem Namen
-            ui.label(RichText::new(format!("v{}", crate::app::VERSION)).small().weak())
-                .on_hover_text(l.t("Programmversion", "Program version"));
-            ui.label(
-                RichText::new(l.t(
-                    "Intelligente JPEG-Optimierung",
-                    "Smart Perceptual JPEG Optimization",
-                ))
-                .strong()
-                .color(theme::ACCENT2),
-            )
-            .on_hover_text(l.t(
-                "Jedes Bild wird mehrfach als JPEG kodiert. Ein Wahrnehmungsmaß vergleicht jedes Ergebnis \
-                 Kachel für Kachel mit dem Original; gespeichert wird die kleinste Datei ohne sichtbaren \
-                 Unterschied. Pixelmaße, Farbprofil und Metadaten bleiben erhalten.",
-                "Each image is encoded as JPEG several times. A perceptual metric compares every result \
-                 with the original, tile by tile; the smallest file without a visible difference is kept. \
-                 Pixel size, color profile and metadata are preserved.",
-            ));
+            // 2. Name (mit Version), 3. Untertitel darunter, Erklärung beim Darüberfahren
+            ui.vertical(|ui| {
+                ui.spacing_mut().item_spacing.y = 0.0;
+                ui.horizontal(|ui| {
+                    ui.label(RichText::new(APP_NAME).size(28.0).strong().color(theme::ACCENT));
+                    // Programmversion, klein neben dem Namen
+                    ui.label(RichText::new(format!("v{}", crate::app::VERSION)).small().weak())
+                        .on_hover_text(l.t("Programmversion", "Program version"));
+                });
+                ui.label(
+                    RichText::new(l.t(
+                        "Intelligente JPEG-Optimierung",
+                        "Smart Perceptual JPEG Optimization",
+                    ))
+                    .size(15.0)
+                    .strong()
+                    .color(theme::ACCENT2),
+                )
+                .on_hover_text(l.t(
+                    "Jedes Bild wird mehrfach als JPEG kodiert. Ein Wahrnehmungsmaß vergleicht jedes Ergebnis \
+                     Kachel für Kachel mit dem Original; gespeichert wird die kleinste Datei ohne sichtbaren \
+                     Unterschied. Pixelmaße, Farbprofil und Metadaten bleiben erhalten.",
+                    "Each image is encoded as JPEG several times. A perceptual metric compares every result \
+                     with the original, tile by tile; the smallest file without a visible difference is kept. \
+                     Pixel size, color profile and metadata are preserved.",
+                ));
+            });
 
             // 4. Rechts: Sprachumschaltung mit Flaggen, Trenner, Website-Link
             ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {

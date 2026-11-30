@@ -36,6 +36,7 @@ Gesamtplan und Meilensteine: `PLAN.md` (verbindlich; Abweichungen dort nachtrage
 
 ## Abweichungen vom Framework
 - **Ausgabeort/-name:** Das Framework sieht `<Name>-<partizip>.<ext>` neben dem Original vor; auf Wunsch des Inhabers (2026-11-30) landen die Ergebnisse gesammelt im Unterordner `Compressed JPG` als `<Name>_c.jpg` – Originale und Ergebnisse bleiben so getrennt.
+- **Kopfzeile:** größer als die Framework-Vorgabe (Wunsch des Inhabers, 2026-11-30): Icon 56 px, Titel 28 pt mit Version daneben, Untertitel in eigener Zeile darunter (statt Icon 30 px und Untertitel in derselben Zeile).
 - **Palette:** Das Framework verlangt für eine neue Produktfamilie eine neue Farbe; auf ausdrücklichen Wunsch des Inhabers (2026-11-30) nutzt Compressed JPG dieselbe rote Palette wie Compressed PDF (gleiche „Compressed“-Familie, Icon unterscheidet sich durch den Schriftzug „JPG“).
 - `homepage` ist in Phase 1 nicht gesetzt: identisch mit `repository` löst Cargos Warnung `redundant_homepage` aus. In Phase 2 in `[workspace.package]` und den Crates ergänzen.
 - Einziges `unsafe`: `crates/compressed-jpg-gui/src/open_files.rs`, Modul `macos` (Apple-Event „Dokumente öffnen“ für Dateien auf dem Programm-Icon; aus Compressed PDF). Lints der GUI-Crate daher `unsafe_code = "deny"` statt `forbid`.
