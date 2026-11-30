@@ -86,3 +86,37 @@ fn compress_in_background_and_show_quality() {
     h.run_steps(2);
     std::fs::remove_dir_all(&dir).unwrap();
 }
+
+/// Abbrechen und mit „Resume cancelled“ fortsetzen.
+#[test]
+fn cancel_and_resume() {
+    let dir = std::env::temp_dir().join(format!("cjpg-gui-resume-{}", std::process::id()));
+    std::fs::create_dir_all(&dir).unwrap();
+    let input = photo_png(&dir);
+    let mut h = Harness::builder()
+        .with_size(egui::vec2(760.0, 1400.0))
+        .allow_missing_glyphs()
+        .build_eframe(move |_cc| App::new_default());
+    h.run_steps(2);
+    let ctx = h.ctx.clone();
+    h.state_mut().add_and_start(&ctx, [input.clone()]);
+    h.state().cancel_run();
+    let wait = |h: &mut Harness<'_, App>| {
+        let start = std::time::Instant::now();
+        while h.state().running() {
+            h.step();
+            assert!(start.elapsed().as_secs() < 60, "worker did not finish");
+            std::thread::sleep(std::time::Duration::from_millis(20));
+        }
+        h.run_steps(2);
+    };
+    wait(&mut h);
+    assert!(matches!(h.state().entries[0].status, Status::Cancelled));
+    h.get_by_label("Resume cancelled").click();
+    h.run_steps(1);
+    wait(&mut h);
+    assert!(matches!(h.state().entries[0].status, Status::Done(_)));
+    // danach kein Fortsetzen-Knopf mehr
+    assert!(h.query_by_label("Resume cancelled").is_none());
+    std::fs::remove_dir_all(&dir).unwrap();
+}

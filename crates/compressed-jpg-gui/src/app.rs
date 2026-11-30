@@ -131,6 +131,11 @@ impl App {
         }
     }
 
+    /// Laufende Bearbeitung abbrechen (wie der Knopf „Abbrechen“).
+    pub fn cancel_run(&self) {
+        self.cancel.cancel();
+    }
+
     pub fn running(&self) -> bool {
         self.rx.is_some()
     }
@@ -657,7 +662,7 @@ impl App {
             let waiting = self
                 .entries
                 .iter()
-                .filter(|e| matches!(e.status, Status::Waiting))
+                .filter(|e| matches!(e.status, Status::Waiting | Status::Cancelled))
                 .count();
             // Fertig = geschrieben oder „bereits optimal“; Ersparnis nur aus geschriebenen
             let (mut done, mut before, mut after) = (0usize, 0u64, 0u64);
@@ -700,7 +705,7 @@ impl App {
                 }
                 if waiting > 0 && !self.running() {
                     ui.separator();
-                    ui.weak(format!("{} {waiting}", l.t("wartend:", "waiting:")));
+                    ui.weak(format!("{} {waiting}", l.t("noch offen:", "still open:")));
                 }
             }
             ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
@@ -714,13 +719,30 @@ impl App {
                     ui.spinner();
                     return;
                 }
-                if ui
-                    .add_enabled(
-                        waiting > 0,
-                        theme::primary_button(l.t("Komprimieren", "Compress"), waiting > 0),
-                    )
-                    .clicked()
+                // Kein Dauer-Knopf „Komprimieren“: Ablegen startet sofort. Nur nach
+                // einem Abbruch lassen sich die übrigen Dateien fortsetzen.
+                let cancelled = self
+                    .entries
+                    .iter()
+                    .filter(|e| matches!(e.status, Status::Cancelled | Status::Waiting))
+                    .count();
+                if cancelled > 0
+                    && ui
+                        .add(theme::primary_button(
+                            l.t("Abgebrochene fortsetzen", "Resume cancelled"),
+                            true,
+                        ))
+                        .on_hover_text(format!(
+                            "{} {cancelled}",
+                            l.t("Noch nicht bearbeitet:", "Not yet processed:")
+                        ))
+                        .clicked()
                 {
+                    for e in &mut self.entries {
+                        if matches!(e.status, Status::Cancelled) {
+                            e.status = Status::Waiting;
+                        }
+                    }
                     let ctx = ui.ctx().clone();
                     self.start(&ctx);
                 }
