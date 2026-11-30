@@ -23,10 +23,15 @@ pub fn header(
         ui.horizontal(|ui| {
             // 1. App-Icon
             let logo = logo.get_or_insert_with(|| {
-                let img = eframe::icon_data::from_png_bytes(include_bytes!("../../../assets/icon-256.png"))
+                // 1024-px-Original mit Mipmaps: saubere Verkleinerung auf jede Bildschirmdichte
+                let img = eframe::icon_data::from_png_bytes(include_bytes!("../../../assets/icon.png"))
                     .map(|d| egui::ColorImage::from_rgba_unmultiplied([d.width as usize, d.height as usize], &d.rgba))
                     .unwrap_or_else(|_| egui::ColorImage::new([1, 1], vec![egui::Color32::TRANSPARENT]));
-                ui.ctx().load_texture("app-icon", img, egui::TextureOptions::LINEAR)
+                let opts = egui::TextureOptions {
+                    mipmap_mode: Some(egui::TextureFilter::Linear),
+                    ..egui::TextureOptions::LINEAR
+                };
+                ui.ctx().load_texture("app-icon", img, opts)
             });
             // Größer als in den Geschwisterprojekten (Wunsch des Inhabers):
             // Icon 56 px, Titel 28 pt, Untertitel in eigener Zeile darunter.

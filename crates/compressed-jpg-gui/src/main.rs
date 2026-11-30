@@ -12,8 +12,9 @@ fn main() -> eframe::Result {
         .with_inner_size([680.0, 620.0])
         .with_min_inner_size([480.0, 420.0])
         .with_drag_and_drop(true);
-    if let Ok(icon) =
-        eframe::icon_data::from_png_bytes(include_bytes!("../../../assets/icon-256.png"))
+    // Fenster-/Dock-Icon in voller Auflösung (1024 px): macOS ersetzt damit zur
+    // Laufzeit das Icon des App-Pakets – mit 256 px wirkte es im Dock hochskaliert.
+    if let Ok(icon) = eframe::icon_data::from_png_bytes(include_bytes!("../../../assets/icon.png"))
     {
         viewport = viewport.with_icon(icon);
     }

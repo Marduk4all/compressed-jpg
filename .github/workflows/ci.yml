@@ -17,7 +17,7 @@ jobs:
   lint:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@v7
       - uses: dtolnay/rust-toolchain@stable
         with:
           components: clippy, rustfmt
@@ -30,7 +30,7 @@ jobs:
   linux:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@v7
       - uses: dtolnay/rust-toolchain@stable
         with:
           targets: x86_64-unknown-linux-musl
@@ -57,7 +57,7 @@ jobs:
         run: |
           docker run --rm -v "$PWD/target/x86_64-unknown-linux-musl/release:/app" -v "$PWD/testbild:/data" alpine:latest \
             sh -c "/app/compressed-jpg --version && /app/compressed-jpg compress /data/testbild.png -o /data/out-png.jpg && /app/compressed-jpg compress /data/testbild.jpg -o /data/out-jpg.jpg"
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: vergleich-linux-x64
           path: |
@@ -67,7 +67,7 @@ jobs:
   windows:
     runs-on: windows-latest
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@v7
       - uses: dtolnay/rust-toolchain@stable
         with:
           targets: x86_64-pc-windows-msvc, aarch64-pc-windows-msvc
@@ -93,7 +93,7 @@ jobs:
           target\x86_64-pc-windows-msvc\release\compressed-jpg.exe --version
           target\x86_64-pc-windows-msvc\release\compressed-jpg.exe compress testbild\testbild.png -o testbild\out-png.jpg
           target\x86_64-pc-windows-msvc\release\compressed-jpg.exe compress testbild\testbild.jpg -o testbild\out-jpg.jpg
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: vergleich-windows-x64
           path: |
@@ -103,7 +103,7 @@ jobs:
   macos:
     runs-on: macos-latest
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@v7
       - uses: dtolnay/rust-toolchain@stable
         with:
           targets: aarch64-apple-darwin, x86_64-apple-darwin
@@ -136,11 +136,11 @@ jobs:
             arch -arm64 ./compressed-jpg-universal compress testbild/testbild.$f -o arm64/out-$f.jpg
             arch -x86_64 ./compressed-jpg-universal compress testbild/testbild.$f -o x86_64/out-$f.jpg
           done
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: vergleich-macos-arm64
           path: arm64/
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: vergleich-macos-x86_64
           path: x86_64/
@@ -149,7 +149,7 @@ jobs:
     needs: [linux, windows, macos]
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v8
         with:
           pattern: vergleich-*
       - name: Ergebnisse müssen auf allen Plattformen bytegleich sein
