@@ -10,6 +10,8 @@
 //! geprüft; fällt es durch, wird die Skalierung schrittweise verringert.
 
 use compressed_jpg_codec::chroma::to_ycbcr;
+use compressed_jpg_codec::coeff::{CoefImage, encode_baseline};
+use compressed_jpg_codec::requant::{crop as crop_coefs, mcu_size, requantize};
 use compressed_jpg_codec::{EncodeParams, Sampling, encode, encode_ycbcr, quality_to_scale};
 use compressed_jpg_core::{CancelToken, Config, Error, Image8};
 use compressed_jpg_metric::{
@@ -22,23 +24,60 @@ use rayon::prelude::*;
 const PROBE_TILES: usize = 48;
 /// Höchstens so viele Nachbesserungen nach der Vollprüfung.
 const MAX_RETRIES: usize = 6;
+/// Feinsuche nach einer Nachbesserung: so viele Halbierungsschritte.
+const FINE_STEPS: usize = 2;
 /// Rand um jede Probekachel (Vielfaches der größten MCU).
 const MARGIN: usize = 16;
+
+/// Was kodiert wird: Pixel (YCbCr bei Farbbildern) oder – bei JPEG-Eingaben –
+/// die Koeffizienten des Originals, die neu quantisiert werden (M4c).
+enum Source {
+    Pixels(Image8),
+    Coefs(Box<CoefImage>),
+}
+
+impl Source {
+    fn crop(&self, x0: usize, y0: usize, w: usize, h: usize) -> Source {
+        match self {
+            Source::Pixels(i) => Source::Pixels(i.crop(x0, y0, w, h)),
+            Source::Coefs(c) => Source::Coefs(Box::new(crop_coefs(c, x0, y0, w, h))),
+        }
+    }
+    /// Ausschnitte müssen hier beginnen (Vielfache davon).
+    fn align(&self) -> (usize, usize) {
+        match self {
+            Source::Pixels(_) => (1, 1),
+            Source::Coefs(c) => mcu_size(c),
+        }
+    }
+    fn encode(&self, p: &EncodeParams) -> Result<Vec<u8>, Error> {
+        match self {
+            Source::Pixels(i) => encode_src(i, p),
+            Source::Coefs(c) => encode_baseline(&requantize(
+                c,
+                p.tables,
+                p.scale_milli,
+                p.chroma_scale_milli,
+            )?),
+        }
+    }
+}
 
 /// Probekachel: Ausschnitt mit Rand und die Lage der Kachel darin.
 struct Probe {
     /// Original (für das Maß).
     crop: Image8,
-    /// Eingabe des Kodierers (YCbCr bei Farbbildern).
-    enc: Image8,
+    /// Eingabe des Kodierers.
+    enc: Source,
     inner: Rect,
     /// Zuschlag für glatte Kacheln (siehe `Thresholds::bonus`).
     bonus: f64,
 }
 
-fn make_probe(img: &Image8, src: &Image8, (x, y, w, h): Rect, bonus: f64) -> Probe {
-    let x0 = x.saturating_sub(MARGIN);
-    let y0 = y.saturating_sub(MARGIN);
+fn make_probe(img: &Image8, src: &Source, (x, y, w, h): Rect, bonus: f64) -> Probe {
+    let (ax, ay) = src.align();
+    let x0 = x.saturating_sub(MARGIN) / ax * ax;
+    let y0 = y.saturating_sub(MARGIN) / ay * ay;
     let x1 = (x + w + MARGIN).min(img.width);
     let y1 = (y + h + MARGIN).min(img.height);
     Probe {
@@ -92,7 +131,7 @@ fn probe(tiles: &[Probe], params: EncodeParams, color: bool) -> Result<Probed, E
     let res: Result<Vec<(f64, usize, Vec<f64>)>, Error> = tiles
         .par_iter()
         .map(|p| {
-            let bytes = encode_src(&p.enc, &params)?;
+            let bytes = p.enc.encode(&params)?;
             let dec = decode(&bytes)?;
             let de = if color {
                 block_de(&p.crop, &dec, p.inner)
@@ -257,17 +296,20 @@ fn search_ratio(
 ///
 /// `restore_chroma`: Die Eingabe war ein JPEG mit derselben Unterabtastung –
 /// dessen Farbebenen werden zurückgewonnen statt erneut weichgezeichnet.
+/// `coefs`: Koeffizienten des Eingabe-JPEGs (gleiche Abtastung wie
+/// `sampling`); dann wird neu quantisiert statt aus Pixeln kodiert.
 pub fn search(
     img: &Image8,
     cfg: &Config,
     sampling: Sampling,
     restore_chroma: bool,
+    coefs: Option<CoefImage>,
     cancel: &CancelToken,
 ) -> Result<Candidate, Error> {
-    let src = if img.channels == 3 {
-        to_ycbcr(img, sampling, restore_chroma)
-    } else {
-        img.clone()
+    let src = match coefs {
+        Some(c) => Source::Coefs(Box::new(c)),
+        None if img.channels == 3 => Source::Pixels(to_ycbcr(img, sampling, restore_chroma)),
+        None => Source::Pixels(img.clone()),
     };
     let all = tile_grid(img.width, img.height, cfg.thresholds.tile_size as usize);
     let t = &cfg.thresholds;
@@ -333,7 +375,7 @@ pub fn search(
             progressive: cfg.progressive,
             ..params(scale, ratio)
         };
-        let bytes = encode_src(&src, &p)?;
+        let bytes = src.encode(&p)?;
         let dec = decode(&bytes)?;
         // Wahrnehmungsmaß, Farbabweichung und PSNR gleichzeitig
         let (scores, (color, psnr)) = rayon::join(
@@ -361,14 +403,39 @@ pub fn search(
         })
     };
     let mut scale = chosen.scale;
+    // zuletzt durchgefallene Skalierung (für die Feinsuche danach)
+    let mut failed: Option<u32> = None;
     for _ in 0..=MAX_RETRIES {
         if cancel.is_cancelled() {
             return Err(Error::Cancelled);
         }
         let c = full(scale)?;
         if c.meets_target || scale <= floor {
-            return Ok(c);
+            let Some(mut bad) = failed.filter(|_| c.meets_target) else {
+                return Ok(c);
+            };
+            // Der 8-%-Schritt war womöglich zu groß: Mitte zwischen bestanden
+            // und durchgefallen (höchstens zweimal) – kleinere Datei, gleiche
+            // Schwellen.
+            let mut good = c;
+            for _ in 0..FINE_STEPS {
+                let mid = good.scale_milli + (bad - good.scale_milli) / 2;
+                if mid <= good.scale_milli || bad - good.scale_milli < 4 {
+                    break;
+                }
+                if cancel.is_cancelled() {
+                    return Err(Error::Cancelled);
+                }
+                let m = full(mid)?;
+                if m.meets_target {
+                    good = m;
+                } else {
+                    bad = mid;
+                }
+            }
+            return Ok(good);
         }
+        failed = Some(scale);
         scale = (scale * 92 / 100).max(floor);
     }
     // nach MAX_RETRIES: beste erlaubte Qualität
@@ -414,11 +481,11 @@ mod tests {
     fn search_meets_thresholds_and_stricter_means_bigger() {
         let img = photo_like(320, 256);
         let mut cfg = plain_cfg();
-        let c = search(&img, &cfg, Sampling::S420, false, &CancelToken::new()).unwrap();
+        let c = search(&img, &cfg, Sampling::S420, false, None, &CancelToken::new()).unwrap();
         assert!(c.meets_target);
         cfg.thresholds.global = 89.0;
         cfg.thresholds.tiles = 85.0;
-        let strict = search(&img, &cfg, Sampling::S420, false, &CancelToken::new()).unwrap();
+        let strict = search(&img, &cfg, Sampling::S420, false, None, &CancelToken::new()).unwrap();
         assert!(strict.bytes.len() > c.bytes.len());
         assert!(strict.scale_milli < c.scale_milli);
     }
@@ -428,9 +495,9 @@ mod tests {
         let img = photo_like(320, 256);
         let mut cfg = plain_cfg();
         cfg.chroma_ratios = vec![0.5, 0.75, 1.0];
-        let free = search(&img, &cfg, Sampling::S420, false, &CancelToken::new()).unwrap();
+        let free = search(&img, &cfg, Sampling::S420, false, None, &CancelToken::new()).unwrap();
         cfg.thresholds.color_p99 = 0.3;
-        let guarded = search(&img, &cfg, Sampling::S420, false, &CancelToken::new()).unwrap();
+        let guarded = search(&img, &cfg, Sampling::S420, false, None, &CancelToken::new()).unwrap();
         let dec = decode(&guarded.bytes).unwrap();
         if guarded.meets_target {
             assert!(compressed_jpg_metric::color_diff(&img, &dec).p99 <= 0.3);
@@ -443,8 +510,8 @@ mod tests {
         let img = photo_like(200, 120);
         let mut cfg = Config::default();
         cfg.thresholds.tile_size = 64;
-        let a = search(&img, &cfg, Sampling::S444, false, &CancelToken::new()).unwrap();
-        let b = search(&img, &cfg, Sampling::S444, false, &CancelToken::new()).unwrap();
+        let a = search(&img, &cfg, Sampling::S444, false, None, &CancelToken::new()).unwrap();
+        let b = search(&img, &cfg, Sampling::S444, false, None, &CancelToken::new()).unwrap();
         assert_eq!(a.bytes, b.bytes);
     }
 
@@ -459,11 +526,21 @@ mod tests {
             sampling: Sampling::S420,
             progressive: false,
         };
-        let src = to_ycbcr(&img, Sampling::S420, true);
-        let full = decode(&encode_src(&src, &p).unwrap()).unwrap();
-        let probe = make_probe(&img, &src, (128, 64, 64, 32), 0.0);
-        let part = decode(&encode_src(&probe.enc, &p).unwrap()).unwrap();
-        let (x, y, w, h) = probe.inner;
-        assert_eq!(full.crop(128, 64, 64, 32).data, part.crop(x, y, w, h).data);
+        // Pixel als Quelle und – wie bei JPEG-Eingaben – Koeffizienten
+        let ycc = to_ycbcr(&img, Sampling::S420, true);
+        let camera = EncodeParams {
+            scale_milli: 100,
+            chroma_scale_milli: 100,
+            ..p
+        };
+        let coefs =
+            compressed_jpg_codec::coeff::decode(&encode_src(&ycc, &camera).unwrap()).unwrap();
+        for src in [Source::Pixels(ycc), Source::Coefs(Box::new(coefs))] {
+            let full = decode(&src.encode(&p).unwrap()).unwrap();
+            let probe = make_probe(&img, &src, (128, 64, 64, 32), 0.0);
+            let part = decode(&probe.enc.encode(&p).unwrap()).unwrap();
+            let (x, y, w, h) = probe.inner;
+            assert_eq!(full.crop(128, 64, 64, 32).data, part.crop(x, y, w, h).data);
+        }
     }
 }

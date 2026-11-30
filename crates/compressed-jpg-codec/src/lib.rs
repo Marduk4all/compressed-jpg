@@ -10,6 +10,7 @@ use jpeg_encoder::{
 
 pub mod chroma;
 pub mod coeff;
+pub mod requant;
 pub mod tables;
 
 /// Abtastung der Farbkanäle relativ zur Helligkeit.

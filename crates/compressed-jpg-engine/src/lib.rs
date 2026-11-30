@@ -298,6 +298,17 @@ impl Engine {
             warnings: loaded.warnings,
         };
 
+        // JPEG-Eingabe: Koeffizienten für die Neuquantisierung (M4c). Nicht bei
+        // Adobe-JPEGs (APP14: RGB/CMYK-Kennung, auf diesem Weg verworfen).
+        let coefs =
+            if loaded.jpeg.is_some() && !loaded.meta.segments.iter().any(|s| s.marker == 0xEE) {
+                std::fs::read(input)
+                    .ok()
+                    .and_then(|d| compressed_jpg_codec::coeff::decode(&d).ok())
+                    .filter(|c| c.components.len() == img.channels)
+            } else {
+                None
+            };
         // Kleinster Kandidat, der das Ziel hält; sonst der beste verfügbare.
         let mut best: Option<search::Candidate> = None;
         for s in samplings(cfg, img.channels == 1, loaded.jpeg.as_ref()) {
@@ -306,7 +317,11 @@ impl Engine {
                 j.sampling.len() >= 2
                     && Sampling::from_factors(j.sampling[0], j.sampling[1]) == Some(s)
             });
-            let c = search::search(&img, cfg, s, restore, cancel)?;
+            let use_coefs = coefs
+                .as_ref()
+                .filter(|_| restore || img.channels == 1)
+                .cloned();
+            let c = search::search(&img, cfg, s, restore, use_coefs, cancel)?;
             let better = match &best {
                 None => true,
                 Some(b) => {
@@ -426,6 +441,47 @@ mod tests {
         let b = compressed_jpg_io::load_bytes(&bytes).unwrap().image;
         assert_eq!(a.data, b.data);
         assert_eq!(rep.psnr_y, Some(99.0));
+        std::fs::remove_dir_all(&dir).unwrap();
+    }
+
+    /// JPEG-Eingabe, verlustbehaftet: Neuquantisierung der Koeffizienten –
+    /// gleiche Abtastung, Tabellen nirgends feiner als im Original.
+    #[test]
+    fn jpeg_input_is_requantized_never_finer() {
+        let dir = std::env::temp_dir().join(format!("cjpg-requant-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let (w, h) = (320usize, 256usize);
+        let mut s = 5u32;
+        let px: Vec<u8> = (0..w * h * 3)
+            .map(|i| {
+                s = s.wrapping_mul(1_664_525).wrapping_add(1_013_904_223);
+                ((i / 3 % w) as u32 / 3 + (i / 3 / w) as u32 / 2 + (s >> 29)) as u8
+            })
+            .collect();
+        let img = compressed_jpg_core::Image8::new(w, h, 3, px).unwrap();
+        let raw = camera_jpeg(&img);
+        let input = dir.join("kamera.jpg");
+        std::fs::write(&input, &raw).unwrap();
+        let mut cfg = profile("standard").unwrap();
+        cfg.min_saving_percent = 0.0;
+        let (rep, bytes) = Engine::new(cfg)
+            .unwrap()
+            .compress_to_bytes(&input, &CancelToken::new())
+            .unwrap();
+        let bytes = bytes.expect("written");
+        assert!(bytes.len() < raw.len());
+        assert_eq!(rep.sampling, Some("4:2:2"));
+        let a = compressed_jpg_codec::coeff::decode(&raw).unwrap();
+        let b = compressed_jpg_codec::coeff::decode(&bytes).unwrap();
+        assert_eq!((a.width, a.height), (b.width, b.height));
+        for (ca, cb) in a.components.iter().zip(&b.components) {
+            assert_eq!((ca.h, ca.v), (cb.h, cb.v));
+            let (qa, qb) = (
+                a.qtables[ca.tq as usize].unwrap(),
+                b.qtables[cb.tq as usize].unwrap(),
+            );
+            assert!(qa.iter().zip(qb).all(|(x, y)| y >= *x));
+        }
         std::fs::remove_dir_all(&dir).unwrap();
     }
 
