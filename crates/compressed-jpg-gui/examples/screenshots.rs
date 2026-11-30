@@ -32,7 +32,7 @@ fn compare_shot(out: &std::path::Path) {
             .wgpu()
             .with_accessibility_check(false)
             .build_eframe(move |cc| {
-                cc.egui_ctx.set_visuals(theme::visuals());
+                theme::apply(&cc.egui_ctx);
                 let mut app = App::new_default();
                 app.lang = lang;
                 app.compare.open(&cc.egui_ctx, a.clone(), b.clone());
@@ -65,7 +65,7 @@ fn main() {
                 .wgpu()
                 .with_accessibility_check(false)
                 .build_eframe(move |cc| {
-                    cc.egui_ctx.set_visuals(theme::visuals());
+                    theme::apply(&cc.egui_ctx);
                     let mut app = App::new_default();
                     app.lang = lang;
                     if with_results {

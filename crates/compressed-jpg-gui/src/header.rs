@@ -1,7 +1,7 @@
 //! Kopfzeile der App (FRAMEWORK.md §6): Icon, Name, Untertitel, Website, Sprache.
 //! Herkunft: Compressed PDF, `crates/compressed-pdf-gui/src/app.rs`, Panel "top" (MIT OR Apache-2.0).
 //!
-//! Einbau: Felder `logo: Option<egui::TextureHandle>` und
+//! Einbau: Felder `logo: Option<(f32, egui::TextureHandle)>` und
 //! `flags: Option<(f32, [egui::TextureHandle; 2])>` im `App`-Struct, dann in `ui()`
 //! vor dem `CentralPanel` aufrufen: `header(ui, &mut self.lang, &mut self.logo, &mut self.flags);`
 //! Untertitel und Erklärung (DE, EN) projektspezifisch anpassen.
@@ -15,27 +15,29 @@ use crate::theme;
 pub fn header(
     ui: &mut egui::Ui,
     lang: &mut Lang,
-    logo: &mut Option<egui::TextureHandle>,
+    logo: &mut Option<(f32, egui::TextureHandle)>,
     flags: &mut Option<(f32, [egui::TextureHandle; 2])>,
 ) {
     let l = *lang;
     egui::Panel::top("top").show(ui, |ui| {
         ui.horizontal(|ui| {
             // 1. App-Icon
-            let logo = logo.get_or_insert_with(|| {
-                // 1024-px-Original mit Mipmaps: saubere Verkleinerung auf jede Bildschirmdichte
-                let img = eframe::icon_data::from_png_bytes(include_bytes!("../../../assets/icon.png"))
-                    .map(|d| egui::ColorImage::from_rgba_unmultiplied([d.width as usize, d.height as usize], &d.rgba))
-                    .unwrap_or_else(|_| egui::ColorImage::new([1, 1], vec![egui::Color32::TRANSPARENT]));
-                let opts = egui::TextureOptions {
-                    mipmap_mode: Some(egui::TextureFilter::Linear),
-                    ..egui::TextureOptions::LINEAR
-                };
-                ui.ctx().load_texture("app-icon", img, opts)
-            });
             // Größer als in den Geschwisterprojekten (Wunsch des Inhabers):
-            // Icon 56 px, Titel 28 pt, Untertitel in eigener Zeile darunter.
-            ui.add(egui::Image::new(&*logo).fit_to_exact_size(egui::vec2(56.0, 56.0)));
+            // Icon 56 pt, Titel 28 pt, Untertitel in eigener Zeile darunter.
+            // Das 1024-px-Original wird einmal exakt auf die Bildschirmpixel
+            // verkleinert und 1:1 mit „nächstes Pixel“ angezeigt – weder
+            // GPU-Skalierung noch Mipmaps; linear gefiltert verwischte eine
+            // Bruchteil-Position das Icon.
+            const ICON_PT: f32 = 56.0;
+            let ppp = ui.ctx().pixels_per_point();
+            if logo.as_ref().is_none_or(|(p, _)| *p != ppp) {
+                let px = (ICON_PT * ppp).round().max(1.0) as usize;
+                let img = icon_image(px);
+                *logo = Some((ppp, ui.ctx().load_texture("app-icon", img, egui::TextureOptions::NEAREST)));
+            }
+            if let Some((_, tex)) = logo.as_ref() {
+                ui.add(egui::Image::new(tex).fit_to_exact_size(tex.size_vec2() / ppp));
+            }
             ui.add_space(4.0);
 
             // 2. Name (mit Version), 3. Untertitel darunter, Erklärung beim Darüberfahren
@@ -73,7 +75,9 @@ pub fn header(
                 let ppp = ui.ctx().pixels_per_point();
                 if flags.as_ref().is_none_or(|(p, _)| *p != ppp) {
                     let h_px = (12.0 * ppp).round().max(1.0) as usize;
-                    let opts = egui::TextureOptions::LINEAR;
+                    // 1:1 angezeigt: „nächstes Pixel“, sonst verwischt eine
+                    // Bruchteil-Position jedes Pixel über zwei Bildschirmpixel.
+                    let opts = egui::TextureOptions::NEAREST;
                     *flags = Some((
                         ppp,
                         [
@@ -122,4 +126,85 @@ fn bold_text(ui: &mut egui::Ui, text: &str, size: f32, color: egui::Color32) {
             .galley(rect.min + egui::vec2(dx, 0.0), galley.clone(), color);
     }
     resp.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Label, true, text));
+}
+
+/// Programm-Icon in exakt `px` × `px` Pixeln: flächengewichtete Verkleinerung
+/// des 1024-px-Originals (jedes Quellpixel zählt mit seinem Flächenanteil),
+/// mit vormultipliziertem Alpha, damit an den Rändern keine dunklen Säume entstehen.
+pub fn icon_image(px: usize) -> egui::ColorImage {
+    let Ok(d) = eframe::icon_data::from_png_bytes(include_bytes!("../../../assets/icon.png"))
+    else {
+        return egui::ColorImage::new([1, 1], vec![egui::Color32::TRANSPARENT]);
+    };
+    let (sw, sh) = (d.width as usize, d.height as usize);
+    // vormultipliziert, als Gleitkomma
+    let src: Vec<[f32; 4]> = d
+        .rgba
+        .as_chunks::<4>()
+        .0
+        .iter()
+        .map(|p| {
+            let a = p[3] as f32 / 255.0;
+            [
+                p[0] as f32 * a,
+                p[1] as f32 * a,
+                p[2] as f32 * a,
+                p[3] as f32,
+            ]
+        })
+        .collect();
+    // Gewichte je Zielpixel einer Achse: (Quellindex, Anteil)
+    let weights = |n_src: usize, n_dst: usize| -> Vec<Vec<(usize, f32)>> {
+        let scale = n_src as f32 / n_dst as f32;
+        (0..n_dst)
+            .map(|i| {
+                let (a, b) = (i as f32 * scale, (i + 1) as f32 * scale);
+                let mut v = Vec::new();
+                let mut k = a.floor() as usize;
+                while (k as f32) < b && k < n_src {
+                    let w = (b.min(k as f32 + 1.0) - a.max(k as f32)) / scale;
+                    if w > 0.0 {
+                        v.push((k, w));
+                    }
+                    k += 1;
+                }
+                v
+            })
+            .collect()
+    };
+    let (wx, wy) = (weights(sw, px), weights(sh, px));
+    // erst waagerecht, dann senkrecht
+    let mut tmp = vec![[0f32; 4]; px * sh];
+    for y in 0..sh {
+        for (x, ws) in wx.iter().enumerate() {
+            let mut acc = [0f32; 4];
+            for &(k, w) in ws {
+                let s = src[y * sw + k];
+                for c in 0..4 {
+                    acc[c] += s[c] * w;
+                }
+            }
+            tmp[y * px + x] = acc;
+        }
+    }
+    let mut out = Vec::with_capacity(px * px);
+    for ws in &wy {
+        for x in 0..px {
+            let mut acc = [0f32; 4];
+            for &(k, w) in ws {
+                let s = tmp[k * px + x];
+                for c in 0..4 {
+                    acc[c] += s[c] * w;
+                }
+            }
+            let q = |v: f32| v.round().clamp(0.0, 255.0) as u8;
+            out.push(egui::Color32::from_rgba_premultiplied(
+                q(acc[0]),
+                q(acc[1]),
+                q(acc[2]),
+                q(acc[3]),
+            ));
+        }
+    }
+    egui::ColorImage::new([px, px], out)
 }

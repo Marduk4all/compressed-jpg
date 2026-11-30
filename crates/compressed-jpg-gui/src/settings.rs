@@ -48,7 +48,12 @@ pub fn apply(saved: &Saved) -> (Lang, Config, bool) {
     } else {
         Lang::En
     };
+    let builtin = compressed_jpg_engine::profile(&saved.profile).ok();
     let (mut cfg, custom) = match &saved.custom {
+        // Nur durch Rundung vom Profil abweichend → wie das Profil behandeln
+        Some(c) if builtin.as_ref().is_some_and(|b| same_values(c, b)) => {
+            (builtin.clone().unwrap_or_default(), false)
+        }
         Some(c) if c.validate().is_ok() => (c.clone(), true),
         _ => (
             compressed_jpg_engine::profile(&saved.profile)
@@ -60,6 +65,30 @@ pub fn apply(saved: &Saved) -> (Lang, Config, bool) {
     cfg.strip_metadata = saved.strip_metadata;
     cfg.quality_report = saved.quality_report;
     (lang, cfg, custom)
+}
+
+/// Gleiche Werte bis auf Gleitkomma-Rundung (und die Schalter, die getrennt
+/// gespeichert werden)?
+fn same_values(a: &Config, b: &Config) -> bool {
+    let close = |x: f64, y: f64| (x - y).abs() < 1e-6;
+    let (ta, tb) = (&a.thresholds, &b.thresholds);
+    close(ta.global, tb.global)
+        && close(ta.tiles, tb.tiles)
+        && ta.tile_size == tb.tile_size
+        && close(ta.smooth_bonus, tb.smooth_bonus)
+        && close(ta.smooth_texture, tb.smooth_texture)
+        && close(ta.rough_texture, tb.rough_texture)
+        && close(ta.color_p99, tb.color_p99)
+        && close(a.min_saving_percent, b.min_saving_percent)
+        && a.lossless == b.lossless
+        && a.quality_min == b.quality_min
+        && a.quality_max == b.quality_max
+        && a.subsampling == b.subsampling
+        && a.progressive == b.progressive
+        && a.tables == b.tables
+        && a.chroma_ratios == b.chroma_ratios
+        && a.parallel_files == b.parallel_files
+        && a.threads == b.threads
 }
 
 /// Zustand zum Speichern.
@@ -118,6 +147,16 @@ mod tests {
         let (_, c, custom) = apply(&back);
         assert!(custom);
         assert_eq!(c.thresholds.global, 77.0);
+    }
+
+    #[test]
+    fn rounding_noise_is_not_a_custom_setting() {
+        let mut cfg = compressed_jpg_engine::profile("standard").unwrap();
+        cfg.thresholds.color_p99 = 1.2000000000000002;
+        let s = capture(Lang::En, &cfg, true);
+        let (_, c, custom) = apply(&s);
+        assert!(!custom);
+        assert_eq!(c.thresholds.color_p99, 1.2);
     }
 
     #[test]

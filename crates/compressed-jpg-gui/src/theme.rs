@@ -19,6 +19,16 @@ pub const DROP: Color32 = Color32::from_rgb(0xFD, 0xF1, 0xF0);
 /// Drop-Feld, während Dateien darüber gezogen werden.
 pub const DROP_HOVER: Color32 = Color32::from_rgb(0xF8, 0xD6, 0xD2);
 
+/// Palette fest anwenden: helles Thema erzwingen und die Farben für Hell
+/// *und* Dunkel setzen. Nur `set_visuals` reichte nicht – eframe übernimmt beim
+/// Start die Systemvorgabe und ersetzte so Hintergrund, Auswahl und Widgets
+/// durch die egui-Standardfarben (gefunden im echten Fenster, 30.11.2026).
+pub fn apply(ctx: &egui::Context) {
+    ctx.set_theme(egui::ThemePreference::Light);
+    ctx.set_visuals_of(egui::Theme::Light, visuals());
+    ctx.set_visuals_of(egui::Theme::Dark, visuals());
+}
+
 pub fn visuals() -> Visuals {
     let mut v = Visuals::light();
     v.panel_fill = Color32::from_rgb(0xFC, 0xF7, 0xF7);

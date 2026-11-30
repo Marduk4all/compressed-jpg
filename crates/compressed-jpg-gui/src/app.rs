@@ -58,7 +58,7 @@ pub struct App {
     /// Flaggen der Sprachumschaltung (beim ersten Frame geladen).
     flags: Option<(f32, [egui::TextureHandle; 2])>,
     /// Programm-Icon für die Kopfzeile (beim ersten Frame geladen).
-    logo: Option<egui::TextureHandle>,
+    logo: Option<(f32, egui::TextureHandle)>,
     /// Feineinstellungen vom Profil abweichend?
     pub custom: bool,
     /// Einstellungen speichern (nur im echten Programm, nicht in Tests).
@@ -75,7 +75,7 @@ fn default_config() -> Config {
 
 impl App {
     pub fn new(cc: &eframe::CreationContext<'_>) -> Self {
-        cc.egui_ctx.set_visuals(theme::visuals());
+        theme::apply(&cc.egui_ctx);
         crate::open_files::set_context(&cc.egui_ctx);
         let mut app = Self::new_default();
         if let Some(saved) = settings::load() {
@@ -347,10 +347,13 @@ impl App {
     fn ui_fine(&mut self, ui: &mut egui::Ui) {
         let l = self.lang;
         let before = self.config.clone();
+        // „angepasst“ nur durch Bedienung – keine Rast-Schritte bei Gleitkomma,
+        // die den Wert schon beim Anzeigen verändern (1,2 → 1,2000000000000002).
+        let mut changed = false;
         egui::Grid::new("fine").num_columns(2).spacing([12.0, 6.0]).show(ui, |ui| {
-            let row = |ui: &mut egui::Ui, label: &str, tip: &str, w: egui::Slider| {
+            let mut row = |ui: &mut egui::Ui, label: &str, tip: &str, w: egui::Slider| {
                 let name = ui.label(label).on_hover_text(tip).id;
-                ui.add(w).labelled_by(name).on_hover_text(tip);
+                changed |= ui.add(w).labelled_by(name).on_hover_text(tip).changed();
                 ui.end_row();
             };
             let t = &mut self.config.thresholds;
@@ -361,7 +364,7 @@ impl App {
                     "Mindestwert über alle Kacheln. Höher = bessere Qualität, größere Dateien.",
                     "Minimum over all tiles. Higher = better quality, larger files.",
                 ),
-                egui::Slider::new(&mut t.global, 60.0..=95.0).step_by(0.5),
+                egui::Slider::new(&mut t.global, 60.0..=95.0).fixed_decimals(1),
             );
             row(
                 ui,
@@ -370,7 +373,7 @@ impl App {
                     "Mindestwert für die schlechtesten 5 % der Kacheln.",
                     "Minimum for the worst 5 % of the tiles.",
                 ),
-                egui::Slider::new(&mut t.tiles, 55.0..=95.0).step_by(0.5),
+                egui::Slider::new(&mut t.tiles, 55.0..=95.0).fixed_decimals(1),
             );
             row(
                 ui,
@@ -379,7 +382,7 @@ impl App {
                     "So viel besser müssen Himmel, Haut und Verläufe sein – dort fallen Blockränder sofort auf.",
                     "How much better skies, skin and gradients must be – block edges show there at once.",
                 ),
-                egui::Slider::new(&mut t.smooth_bonus, 0.0..=20.0).step_by(0.5),
+                egui::Slider::new(&mut t.smooth_bonus, 0.0..=20.0).fixed_decimals(1),
             );
             row(
                 ui,
@@ -388,7 +391,7 @@ impl App {
                     "Höchste erlaubte Farbabweichung. 0 schaltet den Farb-Wächter aus.",
                     "Largest allowed color difference. 0 switches the color guard off.",
                 ),
-                egui::Slider::new(&mut t.color_p99, 0.0..=3.0).step_by(0.05),
+                egui::Slider::new(&mut t.color_p99, 0.0..=3.0).fixed_decimals(2),
             );
             row(
                 ui,
@@ -397,7 +400,7 @@ impl App {
                     "Spart das Ergebnis weniger, bleibt das Original und es wird nichts geschrieben.",
                     "If the result saves less, the original stays and nothing is written.",
                 ),
-                egui::Slider::new(&mut self.config.min_saving_percent, 0.0..=20.0).step_by(0.5),
+                egui::Slider::new(&mut self.config.min_saving_percent, 0.0..=20.0).fixed_decimals(1),
             );
             row(
                 ui,
@@ -430,7 +433,10 @@ impl App {
                 .labelled_by(name);
             ui.end_row();
         });
-        if self.config != before {
+        if changed
+            || self.config.subsampling != before.subsampling
+            || self.config.parallel_files != before.parallel_files
+        {
             self.custom = true;
         }
         if self.custom
