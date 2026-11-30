@@ -1,0 +1,292 @@
+# PLAN – Compressed JPG: wahrnehmungsgesteuerte JPEG-Optimierung in Rust
+
+Stand: 2026-11-30 · Status: **M0–M3 umgesetzt, Plattform-CI eingerichtet (2026-11-30); als Nächstes Prototyp-Release v0.1.0, dann M4** · Es gilt das Framework: `/Volumes/2TB extern/Claude Projekte/Dokumentation/FRAMEWORK.md` (Referenzprojekt: Compressed PDF)
+
+Ziel: Bilder (JPEG, PNG, TIFF, WebP, …) als JPEG in **kleinstmöglicher Dateigröße** speichern, **ohne sichtbaren Detailverlust** und **ohne die Pixelmaße zu ändern** – vergleichbar mit JPEGmini. Desktop-App (egui) + Kommandozeile, offline, reines Rust.
+
+Name (Vorschlag): **Compressed JPG** · Slug `compressed-jpg` · Binaries `compressed-jpg`, `compressed-jpg-gui`, `compressed-jpg-eval` · Bundle-ID `org.compressedjpg.gui` · Untertitel EN/DE: „Smart Perceptual JPEG Optimization“ / „Intelligente wahrnehmungsgesteuerte JPEG-Optimierung“ · Fenstertitel `Compressed JPG – Smart Perceptual JPEG Optimization` · Ausgabe `foto-compressed.jpg` neben dem Original.
+
+**Freigabe 2026-11-30:** Alle Rückfragen F1–F9 in Abschnitt 1 sind **mit dem vorgeschlagenen Default entschieden**. Änderung dabei: Der deutsche Untertitel lautet kürzer „Intelligente JPEG-Optimierung“ (der lange passte nicht neben „Website“ in die Kopfzeile). Icon: Entwurf P1.
+
+**Stand M2 (2026-11-30) – adaptive Schwelle, kalibriert an 22 Fotos:**
+
+Korpus: 22 Fotos von 9 Kameras (Sony, Leica, Panasonic, Canon, Olympus, Samsung), darunter 2 TIFF und 4 nachbearbeitete JPEGs (DxO, Radiant); 18 mit JPEGmini-Fassung (bei den 2 TIFF und 2 Canon-EOS-R-JPEGs hat JPEGmini nichts geändert).
+
+Erkenntnis: JPEGmini verlangt bei glatten Motiven SSIMULACRA2 ≈ 92–93 und begnügt sich bei feiner Struktur/Rauschen mit 79–84. Je Kachel hängt der akzeptierte Wert eng an der **Feinstruktur** (mittlere Laplace-Energie der Helligkeit; Korrelation −0,8 je Bild) und kaum an der Helligkeits-Streuung (−0,58), weil große Kanten und Verläufe nicht maskieren. Daraus: **Zuschlag für glatte Kacheln** (`smooth_bonus`, voll bis Feinstruktur 0,5, läuft bis 3 aus). Die Schwellen gelten für „Wert − Zuschlag“.
+
+Gewählt (Varianten A–E in `results/`, nicht versioniert): `standard` 79 / 75 + 13, `best` 85 / 82 + 12, `small` 74 / 70 + 12; `quality_max` 98 (sehr glatte Bilder brauchen das). Verfehlt ein Bild das Ziel selbst bei `quality_max`, wird es mit dieser Qualität geschrieben und ein Hinweis ausgegeben.
+
+Summen (18 Bilder mit Referenz): `small` 47,4 MB (72 %), **`standard` 65,1 MB (98 % von JPEGmini, 66,3 MB)**, `best` 104,7 MB (158 %). Alle 22 Bilder: 304 MB → 73 MB mit `standard`. Sichtprüfung der schlechtesten Kacheln (Porträt mit feinen Haaren, verrauschte Museumsaufnahme) bei 2×: kein Unterschied zu Original oder JPEGmini erkennbar.
+
+| Bild | Original MB | JPEGmini MB | wir MB | JPEGmini Mittel / p5 | wir Mittel / p5 |
+|---|---|---|---|---|---|
+| Porträt, glatter Hintergrund (Sony ILCE-7) | 7,72 | 2,52 | 2,02 | 93,1 / 92,1 | 91,5 / 90,3 |
+| Kamerafoto, glatt (Samsung EK-GC100) | 2,38 | 0,90 | 0,93 | 92,9 / 90,5 | 91,9 / 89,6 |
+| Produktfoto 1 (Leica SL) | 8,07 | 2,94 | 3,28 | 86,8 / 83,4 | 88,3 / 85,3 |
+| Produktfoto 2 (Leica SL) | 10,23 | 2,71 | 2,97 | 87,2 / 84,1 | 87,9 / 84,5 |
+| Museum 1, Innenraum, verrauscht (Panasonic DC-S9) | 11,79 | 3,11 | 3,4 | 82,7 / 79,9 | 82,7 / 80,2 |
+| Museum 2 (Panasonic DC-S9) | 12,21 | 4,92 | 5,11 | 78,9 / 76,6 | 79,5 / 77,1 |
+| Museum 3 (Panasonic DC-S9) | 12,13 | 5,66 | 5,94 | 81,2 / 75,7 | 81,6 / 75,4 |
+| C17A2376.JPG | 7,44 | – (unverändert) | 3,68 | – | 92,0 / 91,1 |
+| C17A2389.JPG | 5,76 | – (unverändert) | 2,65 | – | 91,6 / 90,4 |
+| P1053683.JPG | 12,11 | 4,41 | 4,2 | 87,9 / 86,5 | 87,8 / 86,0 |
+| P1053684.JPG | 12,11 | 6,33 | 4,76 | 89,7 / 88,1 | 87,5 / 86,2 |
+| P1062411.JPG | 3,81 | 1,13 | 1,49 | 79,7 / 75,8 | 83,8 / 81,1 |
+| P1062412.JPG | 3,66 | 1,06 | 0,96 | 87,7 / 82,7 | 86,7 / 82,6 |
+| P1070161.JPG | 6,87 | 1,39 | 1,81 | 83,9 / 80,8 | 86,2 / 83,4 |
+| P1090329_DxO.tif | 70,78 | – (unverändert) | 0,89 | – | 90,6 / 88,9 |
+| P1090330_DxO.tif | 70,78 | – (unverändert) | 1,06 | – | 91,0 / 89,2 |
+| P1090732_DxO.jpg | 7,21 | 1,29 | 0,92 | 91,8 / 90,7 | 89,1 / 87,3 |
+| PA160342_Radiant.jpg | 6,99 | 5,06 | 5,12 | 83,7 / 81,4 | 84,5 / 82,6 |
+| PA160354_Radiant.jpg | 6,22 | 3,96 | 4,14 | 81,8 / 80,3 | 83,5 / 81,4 |
+| PA160378_Radiant.jpg | 7,43 | 5,36 | 5,28 | 83,2 / 80,1 | 82,2 / 77,6 |
+| PA160379_Radiant.jpg | 7,67 | 5,61 | 5,71 | 83,2 / 80,2 | 82,7 / 78,4 |
+| PA160380_Radiant.jpg | 10,71 | 7,92 | 7,02 | 85,4 / 83,6 | 81,4 / 78,3 |
+
+**Geschwindigkeit (2026-11-30, Apple M1, 8 Kerne):** Ein 24-MP-Foto brauchte 5,6 s bei im Mittel 4,7 belegten Kernen. Zeitanteile: Laden 0,26 s (1 Kern), Farbumrechnung 0,17 s (1 Kern), Suche 2,8 s (3 Farbverhältnisse × ≈ 11 Probeschritte, parallel über 48 Kacheln), Vollprüfung je Versuch 1,07 s (Kodieren 0,29 s und Dekodieren 0,2 s auf 1 Kern). Umgesetzt, alles **bytegleich** zur vorherigen Ausgabe: Farbverhältnisse parallel gesucht, Farbumrechnung/Rückgewinnung zeilenweise parallel (gleiche Summierreihenfolge), Maß/ΔE/PSNR der Vollprüfung gleichzeitig, JPEG-Decoder mit `rayon`, **zwei Dateien gleichzeitig** (`parallel_files`, Ausgabenamen vorab stapelweit eindeutig). Ergebnis: Einzelbild ≈ −9 %, Stapel aus 8 Fotos 31,6 s → 27,5 s (−13 %; 3 gleichzeitig nur noch −15 %). Verworfen: Suche auf 1 % statt 1 ‰ genau (−3,5 % Zeit, +0,3 % Größe). Größere Sprünge nur über ein schnelleres SSIMULACRA2 (eigene SIMD-Umsetzung) oder weniger Nachbesserungen nach der Vollprüfung – beides ändert die Ausgabe und gehört zu M4.
+
+**Plattform-CI (2026-11-30):** GitHub Actions auf Linux, Windows (x64/ARM64-Build) und macOS (Universal) mit fmt, Clippy, Tests, cargo-deny, Prüfung auf Systembibliotheken; neuer Job `plattformvergleich`: synthetisches Testbild (`--example testbild`, PNG und JPEG 4:2:2) auf Linux (statische CLI unter Alpine), Windows x64, macOS arm64 und x86_64 komprimieren, Ergebnisse müssen bytegleich sein. Lokal gefunden und behoben: `jpeg-decoder` rechnete auf x86 mit SSSE3 anders als auf ARM → Feature `platform_independent` (Ausgaben auf Apple Silicon unverändert). Repo öffentlich als `Marduk4all/compressed-jpg` mit frischem erstem Commit (die lokale Vorgeschichte enthielt private Dateinamen; sie bleibt lokal im Zweig `lokal-verlauf`).
+
+**Stand M3 abgeschlossen (2026-11-30):**
+- **Einstellungen** werden gespeichert (`settings.toml` im Konfig-Ordner nach FRAMEWORK §2): Sprache, Profil, Schalter; Profilwerte nur bei angepassten Feineinstellungen, sonst immer frisch aus dem eingebauten Profil (neue Versionen bringen ihre abgestimmten Werte mit).
+- **Feineinstellungen** (aufklappbar): Qualität im Mittel, schlechteste Stellen, Zuschlag glatte Flächen, Farbgrenze ΔE, Mindestersparnis, Bilder gleichzeitig, Farbauflösung; Profil zeigt dann „angepasst“, „Profilwerte wiederherstellen“.
+- **Drop aufs Programm-Icon** (macOS, `open_files.rs` aus Compressed PDF): startet sofort. Geprüft mit `open -a "Compressed JPG.app" foto.jpg` – Datei wurde komprimiert.
+- **Vorher/Nachher-Fenster** je Ergebnis („Vergleichen“): Übersicht zum Wählen der Stelle, Ausschnitte in 100/200/400 % pixelgenau (Bildpixel = Bildschirmpixel), nebeneinander, Umschalten (Leertaste/Klick) oder Differenz ×8; Bilder laden im Hintergrund, nur der sichtbare Ausschnitt wird als Textur hochgeladen; passt sich der Fenstergröße an.
+- **macOS-Programm** per `scripts/macos-app.sh` (Icon, Dokumenttypen, Ad-hoc-Signatur) – `plutil` und `codesign -v` ohne Fehler.
+- GUI-Tests: Barrierefreiheit inkl. Feineinstellungen; Ende-zu-Ende komprimieren + Vergleich öffnen.
+- **Ausgabe geändert (Wunsch des Inhabers, 2026-11-30):** Unterordner `Compressed JPG` neben dem Original, Datei `<Name>_c.jpg` (statt `<Name>-compressed.jpg` daneben). Ergebnisordner werden beim Einlesen übersprungen, Stapel-Ausgabenamen sind vorab eindeutig. Ablegen ins Fenster und „Bilder laden …“ starten jetzt sofort (wie das Programm-Icon); während eines Laufs hinzugefügte Dateien schließen automatisch an. Geprüft: Ordner mit Unterordner aufs Programm-Icon → je Ordner ein `Compressed JPG` mit `_c.jpg`. Entscheidung des Inhabers: Bei erneuter Ausführung werden die Originale wieder bearbeitet und als `_c-2.jpg`, `_c-3.jpg` … abgelegt (nichts wird übersprungen oder überschrieben).
+- Programmversion in der Kopfzeile (`v0.1.0` neben dem Namen) und im Fenstertitel; Quelle `[workspace.package] version` (auch `CFBundleShortVersionString`). Start ohne Terminal: immer über `Compressed JPG.app` (Doppelklick, Dock, Launchpad) – das nackte Binary `target/release/compressed-jpg-gui` öffnet im Finder ein Terminal und ist nur für die Entwicklung.
+
+**Verkürzte Suche (2026-11-30):** Das Farbverhältnis 1,0 wird über den ganzen Bereich gesucht, die übrigen parallel in einem Fenster ±20 % um dessen Ergebnis (wird bei Bedarf erweitert). Prüfung: alle 22 Korpusbilder **bytegleich** zur vorherigen Ausgabe. Stapel aus 8 Fotos 27,5 s → 24,5 s; insgesamt seit Beginn der Optimierung 31,6 s → 24,5 s (−23 %), CPU-Zeit −12 %.
+
+**Entscheidung GPU (2026-11-30):** keine Grafikkarte. Ergebnisse wären treiber- und modellabhängig (nicht mehr bytegleich über Rechner), die statische Linux-CLI und Rechner ohne passende GPU bräuchten einen zweiten Rechenweg, SSIMULACRA2 müsste mit anderem Weichzeichner nachgebaut und neu kalibriert werden – für ≈ 1,5–2× Tempo. Vorgabe des Inhabers: keine Kompromisse bei Qualität und Kompatibilität.
+
+**Später (für ein stärkeres Modell) – Abnahmeregel für jeden Punkt:** `compressed-jpg-eval run` auf `corpus/private` ohne Rückschritt bei Größe, SSIMULACRA2 (Mittel/p5) und ΔE 99 % gegenüber dem letzten Stand; Ausgabe bytegleich über alle Plattformen (CI-Vergleich); Pflicht-Befehle grün.
+1. **SSIMULACRA2 beschleunigen** (≈ 55 % der Rechenzeit): eigene SIMD-Umsetzung (NEON/SSE/AVX über `std::arch` oder portable SIMD), **bitgenau** zur Crate `ssimulacra2` 0.5 (gleiche Rechenreihenfolge), sonst nicht übernehmen.
+2. **M4 Koeffizienten-Weg:** eigener JPEG-Entropie-Decoder bis zu den DCT-Koeffizienten; damit verlustfreies Neuverpacken (`lossless`-Profil), Neuquantisierung direkt im DCT-Raum (Farbtreue wie JPEGmini bei PA160380, kein Rundungsverlust über Pixel), Trellis-Quantisierung, je Bild angepasste Tabellen.
+3. **Plattformgleichheit absichern:** `powf`/`cbrt`/`exp` in eigenem Code und in `yuvxyb`/`ssimulacra2` können zwischen x86 und ARM abweichen – CI-Hashvergleich; bei Abweichung durch eigene, plattformunabhängige Rechenwege (Tabellen, IEEE-exakte Grundoperationen) ersetzen.
+4. **GPU** nur, falls danach noch nötig, als eigene ADR und optionaler Zusatz mit identischer CPU-Rückfallebene.
+
+**Stand M3, Teil 1 (2026-11-30) – Qualitätskontrolle in der GUI:**
+- Ergebnisliste mit Spalten **Größe** (vorher -> nachher, Ersparnis), **ΔE** und **PSNR**, jeweils mit Ampel (grün in Ordnung, gelb grenzwertig, rot Warnung) und Erklärung beim Darüberfahren; beim Darüberfahren über die Größe: gewählte Qualität (Helligkeit/Farbe), Abtastung, SSIMULACRA2. Legende unter der Liste.
+- Grenzen (`engine::rating`): ΔE 2000, 99 % der 8×8-Blöcke: grün ≤ 1,5, gelb ≤ 2,3 (Merklichkeitsschwelle), rot darüber. PSNR der Helligkeit: grün ≥ 36 dB, gelb ≥ 32 dB, rot darunter – großzügig, weil PSNR auch unsichtbare Änderungen im Rauschen zählt (JPEGmini: 35–51 dB auf dem Korpus).
+- Schalter „Qualitätskontrolle“ unter Einstellungen (`quality_report`, CLI `--no-quality-check`). Gemessen kostet die Kontrolle nur 2–5 % (ΔE läuft für den Farb-Wächter ohnehin mit, PSNR < 0,2 s bei 30 MP); der Farb-Wächter der Suche bleibt immer aktiv.
+- Kompression im **Arbeits-Thread**: Fenster bleibt bedienbar, Fortschritt je Datei, „Abbrechen“. GUI-Test `tests/worker.rs` (kittest) komprimiert ein Bild durch die Oberfläche.
+- Offen in M3: Einstellungen speichern, Drop aufs Programm-Icon (macOS), Vorher/Nachher-Ansicht, Feineinstellungen, `macos-app.sh`.
+
+**Stand M2b (2026-11-30) – Farbe getrennt behandelt:**
+- **Farbtabelle getrennt skaliert:** Die Suche probiert die Verhältnisse Farbe/Helligkeit 0,5 · 0,75 · 1,0 (nie gröber als die Helligkeit; mit > 1 senkte die Suche die Farbe, bis nur noch der Wächter griff, und glatte Bilder wurden farblich schlechter) und nimmt das mit den kleinsten Probekacheln.
+- **Farb-Wächter:** Eine Stufe gilt nur, wenn 99 % der 8×8-Blöcke höchstens `color_p99` ΔE 2000 abweichen (`standard` 1,2, `best` 0,8, `small` 1,6) – auf den Probekacheln und bei der Vollprüfung. Nötig, weil SSIMULACRA2 Farbe schwach gewichtet (frei gewählt sank die Farbqualität bis q 68).
+- **Farbebenen zurückgewinnen** (`codec::chroma`): Bei 4:2:0/4:2:2-Eingaben ergab Dekodieren + erneutes Mitteln eine weichgezeichnete Farbe ([1/8, 3/4, 1/8] je Richtung) – selbst bei Qualität 98 war ΔE zu hoch. Dieser Filter wird jetzt exakt umgekehrt; der Kodierer bekommt YCbCr mit den zurückgewonnenen Farbwerten.
+- Ergebnis `standard` (18 Bilder mit Referenz): 65,9 MB = **99 % von JPEGmini**, Farbabweichung 99 % ≤ **1,13** bei jedem Bild (JPEGmini bis 1,98; vorher bei uns bis 1,73), Strukturqualität unverändert. `small` 70 %, `best` 161 % (8 Bilder bleiben bei `best` unverändert, weil nicht ≥ 3 % kleiner möglich). Laufzeit ≈ 3 s je Foto (vorher 2 s), weiterhin bytegleich.
+- Offen (M4): Bei PA160380 erreicht JPEGmini ΔE 0,41 (wir 1,13), weil es die Farbtabelle des Originals fast unverändert übernimmt und direkt auf den DCT-Koeffizienten arbeitet. Unser Weg über dekodierte Pixel kostet dort Rundung; der geplante Koeffizienten-Weg (M4) kann das beheben.
+
+Farbe (2026-11-30, `--example color`: CIEDE2000 auf 8×8-Block-Mittelwerten): SSIMULACRA2 rechnet im XYB-Farbraum (Helligkeit + zwei Gegenfarbkanäle) und bewertet je Kanal Mittelwert, Struktur und Kanten auf 6 Skalen – Farbabweichungen fließen also ein. Gemessen: bei 15 von 18 Bildern liegt unsere mittlere Farbabweichung unter oder gleich der von JPEGmini (Ø ΔE 0,04–0,46, höchstens 0,12 % der Blöcke über der Merklichkeitsschwelle 2,3). Ausnahme: die drei Radiant-Bilder PA160378–80 (Ø 0,32–0,46 statt 0,11–0,28): JPEGmini lässt dort die Chroma-Tabelle fast unverändert und spart nur bei der Helligkeit; unsere Tabellen skalieren Chroma und Luma gemeinsam. → M4: Chroma getrennt skalieren (eigene Suche oder festes Verhältnis) und optional ΔE-Wächter in der Suche.
+
+Offen für M4: Bei gleicher Dateigröße ist JPEGmini auf einigen Bildern etwas besser (z. B. PA160380: 85,4 statt 83,1; Museum 013: 82,7 statt 81,1) – vermutlich je Bild angepasste Quantisierungstabellen. Ansätze: Trellis-Quantisierung, Tabellenoptimierung je Bild. Der geplante eigene Blockartefakt-Detektor ist durch den Glattflächen-Zuschlag vorerst nicht nötig.
+
+Werkzeug: `cargo run --release -p compressed-jpg-eval -- run corpus/private -p standard -o results/x [--matched] [--tiles] [--save-images]` → `report.md`, `results.json` (+ Kachel-CSV); `… -- ab results/a results/b`.
+
+**Stand M1 (2026-11-30) – Ergebnisse und Entscheidungen:**
+
+| Bild (Panasonic, 4:2:2, Qualität ≈ 98) | Original | JPEGmini | Compressed JPG `standard` | SSIMULACRA2 Mittel / p5: JPEGmini → wir |
+|---|---|---|---|---|
+| P1062411 (3024 × 2016, Filz) | 3,81 MB | 1,13 MB | 1,58 MB | 79,7 / 75,8 → 85,2 / 82,5 |
+| P1062412 (3024 × 2016) | 3,66 MB | 1,06 MB | 0,89 MB | 87,8 / 82,7 → 85,8 / 81,1 |
+| P1053683 (5952 × 3968) | 12,11 MB | 4,41 MB | 3,42 MB | 87,9 / 86,5 → 85,2 / 82,6 |
+| P1053684 (5952 × 3968) | 12,11 MB | 6,33 MB | 3,84 MB | 89,7 / 88,1 → 85,1 / 83,4 |
+| **Summe** | 31,7 MB | 12,9 MB | **9,7 MB (−25 % ggü. JPEGmini)** | |
+
+Laufzeit 1–2 s je Foto (Apple Silicon), Ausgabe bytegleich unabhängig von der Thread-Zahl. Bei 2×-Vergrößerung der jeweils schlechtesten Kachel sind Original, JPEGmini und wir praktisch nicht zu unterscheiden (`out/crops/`). JPEGmini wählt die Qualität je Bild unterschiedlich (p5 von 76 bis 88): Bei Texturen (Filz) nimmt es mehr Weichzeichnung in Kauf und ist dort kleiner, bei glatten Motiven größer. Bei gleichem p5 wie JPEGmini sind wir 5–20 % kleiner.
+
+Entscheidungen in M1:
+- **JPEG-Decoder `jpeg-decoder`** statt `zune-jpeg`: zune-jpeg 0.5.15 dekodiert die 4:2:0-Dateien von `jpeg-encoder` (nicht verschachtelte Scans, Komponenten-ID 0) falsch; libjpeg und jpeg-decoder lesen sie korrekt. jpeg-decoder wird auch in Compressed PDF verwendet. (`zune-jpeg` kommt nur noch indirekt über `tiff` für JPEG-in-TIFF.)
+- **„global“ = Mittel über die Kacheln** statt eines eigenen Vollbild-SSIMULACRA2 (spart eine zweite Vollberechnung; das Vollbildmaß bleibt für Berichte in M2).
+- **Suche auf 48 Probekacheln** (nach Streuung verteilt), je mit 16 px Rand kodiert – die Koeffizienten sind identisch mit der Vollkodierung, der Rand fängt die Farbglättung des Decoders ab. Danach Vollkodierung und Prüfung aller Kacheln, bei Bedarf 8 % feinere Tabellen (bis zu 6 Mal).
+- **Tabellen „ms-ssim“** (mozjpeg) als Vorgabe, Skalierung in Promille statt ganzer Qualitätsstufen. Die Abtastung von JPEG-Eingaben wird übernommen (wie JPEGmini), sonst 4:2:0 und 4:4:4 probiert. Chroma-Unterabtastung mit Mittelung, optimierte Huffman-Tabellen, progressiv.
+- **Schwellen** `best` 90/87, `standard` 85/80, `small` 80/74 (Mittel/p5) – vorläufig, Sichtprüfung in M2.
+- **MPF-Vorschaubild** (≈ 1 MB, an Kamera-JPEGs angehängt) und das MPF-Segment entfallen (JPEGmini lässt einen ins Leere zeigenden MPF-Verweis stehen). Adobe-APP14 entfällt. **EXIF-Vorschaubild bleibt vorerst** (Entfernen braucht einen IFD1-Umbau, später).
+- Profil `lossless` meldet bei JPEG-Eingaben „not implemented yet (M4)“. Die GUI ruft die Kompression noch im GUI-Thread auf (Fenster blockiert 1–2 s je Bild) – Arbeits-Thread mit Fortschritt kommt in M3.
+- Entwicklerwerkzeuge bis M2: `cargo run --release -p compressed-jpg-engine --example probe -- original.jpg [jpegmini.jpg]` (Tabellen/Skalierung abtasten) und `--example crops -- original a b out.png` (schlechteste Kacheln nebeneinander), `--example diff -- original präfix a.jpg [b.jpg …]` (PSNR, mittlere/maximale Abweichung, Anteil Pixel > 2/5/10, verstärktes Differenzbild) und `--example matched -- original referenz.jpg aus.jpg` (unsere Fassung mit gleicher Dateigröße wie die Referenz).
+- **Pixelvergleich bei gleicher Dateigröße wie JPEGmini:** PSNR (dB, wir / JPEGmini) P1062411 34,61 / 34,70 · P1062412 42,68 / 42,34 · P1053683 40,89 / 40,89 (wir 3 % kleiner) · P1053684 43,58 / 42,46. Unser Kodierer ist pro Byte mindestens gleichwertig; die Größenunterschiede in der Tabelle oben kommen allein aus der gewählten Zielqualität.
+
+---
+
+## Inhalt
+
+1. Rückfragen und Annahmen
+2. Verfahren (wie JPEGmini arbeitet und wie wir es nachbauen)
+3. Crate-Auswahl und Eigenimplementierungen
+4. Workspace- und Modulstruktur
+5. Datenfluss einer Datei
+6. GUI
+7. Bewertung und Vergleich mit JPEGmini
+8. Meilensteine
+9. Risiken
+
+---
+
+## 1. Rückfragen und Annahmen
+
+| # | Frage | Warum wichtig | Vorgeschlagener Default |
+|---|-------|---------------|-------------------------|
+| F1 | **Name und Palette:** „Compressed JPG“ passt zum Ordner und zur Benennungsregel, teilt aber das Partizip mit Compressed PDF. Neue Produktfamilie „Fotos“ → neue Farbe. | Name, Slug, Repo, Icon hängen daran. | Name **Compressed JPG**. Palette ~~Ozeanblau/Himmelblau~~ → **geändert 2026-11-30: rote Palette wie Compressed PDF** (Wunsch des Inhabers). Icon: **Q6** – Hydraulikpresse fährt auf den Schriftzug „JPG“ herunter (Bewegungslinien; statt Foto-Symbol). In die Palettentabelle des Frameworks eintragen. |
+| F2 | **Neue Abhängigkeiten** (Framework: nur nach Rückfrage): Bilddecoder und Qualitätsmaß. | Ohne Decoder keine PNG/TIFF/WebP-Eingabe; ohne Wahrnehmungsmaß keine automatische Qualitätswahl. | `zune-jpeg` (JPEG-Decoder, auch progressiv, liefert ICC/EXIF), `png`, `tiff` (wie Compressed PDF), `image-webp`, `gif` (optional), `jpeg-encoder` 0.7 (wie Compressed PDF, für M1), `ssimulacra2` (BSD-2, reines Rust, Wahrnehmungsmaß). Kein `image`-Sammelcrate, um fremden Code klein zu halten. Lizenz/Stand jeder Crate wird vor Aufnahme geprüft (`cargo deny`). |
+| F3 | **HEIC/HEIF (iPhone-Fotos) und RAW:** Es gibt keinen brauchbaren reinen Rust-Decoder für HEIC (HEVC). | iPhone-Fotos sind ein häufiger Anwendungsfall. | **Nicht im MVP.** Später optional nur auf macOS über das System-Framework ImageIO (wie das Apple-Event-Modul in Compressed PDF: dünne `unsafe`-Schicht, in `CLAUDE.md` namentlich). RAW nicht. Nicht unterstützte Dateien werden gemeldet und übersprungen. |
+| F4 | **Was, wenn das Ergebnis nicht kleiner wird** (Original ist schon stark komprimiert)? | JPEGmini meldet dann „bereits optimiert“. | Ist die Ersparnis < 3 % (einstellbar), wird **keine** Datei geschrieben, Status „bereits optimal“. Ausgabe nie größer als das Original. |
+| F5 | **Originale ersetzen?** JPEGmini überschreibt standardmäßig. | Framework: Original wird nie verändert. | Immer `<Name>-compressed.jpg` daneben, bei Kollision `-compressed-2.jpg` usw. Kein Überschreiben-Modus (Framework §1). |
+| F6 | **Metadaten:** EXIF (Datum, Kamera, GPS), ICC-Farbprofil, XMP, IPTC. | ICC muss bleiben, sonst ändern sich Farben (Display-P3!). GPS ist privat. | ICC, EXIF (inkl. Orientierung), XMP, IPTC **unverändert übernehmen**; eingebettete EXIF-Vorschaubilder entfernen (spart oft 10–60 KB). Option „Metadaten entfernen (außer Farbprofil und Ausrichtung)“. Pixel werden **nie gedreht**: Orientierungs-Tag bleibt, Maße bleiben identisch. |
+| F7 | **Eingaben mit Transparenz / 16 Bit / CMYK / Graustufen** | JPEG kann kein Alpha; CMYK-JPEGs sind selten. | Alpha → auf Weiß reduziert, mit Warnung. 16 Bit → 8 Bit. Graustufen → Graustufen-JPEG (1 Kanal, kleiner). CMYK-JPEG → bleibt CMYK (Koeffizienten-Weg, M4) oder wird übersprungen. |
+| F8 | **Vorher/Nachher-Ansicht in der GUI:** Compressed PDF hat sie gestrichen; das Framework empfiehlt A/B, „wo es zum Produkt passt“. | Bei Fotos ist der Vergleich das Hauptargument. | Ja, aber schlank in M3: Klick auf eine Ergebniszeile öffnet einen Vergleich (Umschalten Original/Ergebnis per Taste oder Schieber, 100 %-Zoom, Ausschnitt verschiebbar). |
+| F9 | **Format der Vergleichsbilder:** Du hast Vergleichsbilder (vermutlich Original + JPEGmini-Ergebnis). | Bestimmt den Aufbau von `compressed-jpg-eval`. | Ablage in `corpus/private/` (ignoriert), je Bild: `<name>.<ext>` (Original) und `<name>.jpegmini.jpg`. Andere Namensschemata lassen sich per Regel abbilden – bitte Beispiel zeigen. JPEGmini.app ist auf diesem Mac installiert; fehlende Referenzen können damit erzeugt werden. |
+
+Weitere Annahmen ohne Rückfrage:
+- Deterministisch: gleiche Eingabe + Einstellungen → bytegleiches JPEG (Framework §1). Gilt auch für die Qualitätssuche (feste Reihenfolge, keine Zeit-Abbrüche).
+- Ordner werden rekursiv eingelesen; bereits erzeugte `*-compressed.jpg` werden übersprungen.
+- Mehrere Dateien parallel (rayon), eine fehlerhafte Datei bricht den Stapel nicht ab.
+
+---
+
+## 2. Verfahren
+
+JPEGmini ist kein besserer Codec, sondern ein **Regelkreis**: Das Bild wird mehrfach mit unterschiedlicher Stärke kodiert, ein Wahrnehmungsmaß vergleicht jedes Ergebnis mit dem Original, gewählt wird die kleinste Datei, die die Qualitätsschwelle noch hält. Entscheidend ist, dass das Maß **lokal** urteilt (ein einzelner Himmel mit Banding oder ein Gesicht mit Blockartefakten verbietet die Stufe, auch wenn der Rest gut aussieht).
+
+Unsere Bausteine, in der Reihenfolge ihres Nutzens:
+
+1. **Qualitätssuche je Bild** (der Kern, ≈ 30–60 % Ersparnis gegenüber Kamera-JPEGs):
+   - Parameter `q` (Skalierung der Quantisierungstabellen, 1–100).
+   - Binärsuche/Goldene-Schnitt-Suche über `q` (≈ 6–8 Kodierungen), Startbereich 60–95.
+   - Bei JPEG-Eingabe: Qualität des Originals aus seinen Quantisierungstabellen schätzen; Suche nie oberhalb dieser Qualität (sonst wird die Datei größer, ohne besser zu werden).
+2. **Wahrnehmungsmaß mit lokalem Veto:**
+   - Global: SSIMULACRA2 zwischen dekodiertem Original und Kandidat.
+   - Lokal: Bild in Kacheln (z. B. 256 × 256) teilen, Maß je Kachel; entscheidend ist das 5-%-Perzentil der schlechtesten Kacheln, nicht der Mittelwert.
+   - Zusätzlich ein Blockartefakt-Detektor für glatte Flächen (Kanten an 8×8-Grenzen in Bereichen geringer Varianz) – das ist die Schwachstelle reiner SSIM-Maße.
+   - Schwellen je Profil (siehe unten), kalibriert am Vergleichskorpus gegen JPEGmini.
+3. **Entropie-Kodierung** (≈ 5–12 % ohne jeden Qualitätsverlust): optimierte Huffman-Tabellen, progressive Kodierung mit gut gewählten Scans. In M1 über `jpeg-encoder`, in M4 eigene Implementierung mit optimierten Scan-Skripten.
+4. **Wahrnehmungsoptimierte Quantisierungstabellen** (≈ 5–10 %): statt der Annex-K-Tabellen von 1992 besser abgestimmte Tabellen (Ansatz wie mozjpeg/jpegli); getrennt für Luma und Chroma, eigene Skalierung für Chroma.
+5. **Chroma-Unterabtastung je Bild entscheiden:** 4:2:0 kodiert Farbe in halber Auflösung (kleiner), zerstört aber rote Schrift, Logos, Grafiken. Beide Varianten in die Suche, das Maß entscheidet.
+6. **Trellis-Quantisierung** (≈ 5–10 %, M4, Eigenimplementierung): Koeffizienten nicht stur runden, sondern Rate-Distortion-optimal wählen (nahe Null → Null, wenn das Bits spart und kaum Fehler kostet). Das ist der Hauptvorteil von mozjpeg; reines Rust gibt es dafür nicht brauchbar → selbst schreiben.
+7. **Verlustfreier Weg für JPEG-Eingaben** (M4): DCT-Koeffizienten direkt aus der Datei lesen (eigener Entropie-Decoder) und nur neu entropiekodieren (wie `jpegtran -optimize -progressive`). Garantiert pixelidentisch, typisch 3–10 % kleiner. Wird gewählt, wenn die verlustbehaftete Suche keinen nennenswerten Gewinn bringt, und ist als Profil „Verlustfrei“ wählbar.
+
+**Profile** (TOML, wie Compressed PDF, jeder Parameter einstellbar):
+
+| Profil | Bedeutung | Schwelle (Startwert, wird kalibriert) |
+|---|---|---|
+| `lossless` | nur verlustfrei neu kodieren (nur JPEG-Eingaben; andere → `best`) | pixelidentisch |
+| `best` | visuell verlustfrei auch bei 200 % Zoom | SSIMULACRA2 global ≥ 90, Kacheln ≥ 85 |
+| `standard` (Vorgabe) | wie JPEGmini: bei 100 % nicht unterscheidbar | ≥ 85 / ≥ 78 |
+| `small` | kleinere Dateien, Unterschiede nur im direkten Vergleich | ≥ 78 / ≥ 70 |
+
+---
+
+## 3. Crate-Auswahl und Eigenimplementierungen
+
+| Zweck | Wahl | Bemerkung |
+|---|---|---|
+| GUI, Dialoge, CLI, Fehler, Konfig, Parallelität | `eframe` 0.37, `rfd` 0.18, `clap` 4.6, `thiserror`/`anyhow`, `serde`/`toml`/`serde_json`, `rayon` | Framework-Standard |
+| JPEG lesen | `zune-jpeg` | schnell, progressive JPEGs, CMYK; liefert ICC/EXIF |
+| PNG / TIFF lesen | `png` 0.18, `tiff` 0.11 | wie Compressed PDF |
+| WebP / GIF / BMP lesen | `image-webp`, `gif`; BMP selbst (≈ 150 Zeilen) | reines Rust |
+| JPEG schreiben | M1: `jpeg-encoder` 0.7 (optimierte Huffman, progressiv, eigene Tabellen) · M4: eigener Encoder mit Trellis | Eigenbau, weil Trellis/Scan-Optimierung fehlt |
+| Metadaten | **selbst**: JPEG-Marker (APP1 EXIF/XMP, APP2 ICC, APP13 IPTC) kopieren; EXIF-Vorschau aus IFD1 entfernen; ICC aus PNG (`iCCP`)/TIFF/WebP übernehmen | klein, voll unter Kontrolle |
+| Wahrnehmungsmaß | `ssimulacra2` (BSD-2) | Alternative: eigenes Butteraugli-artiges Maß, falls Laufzeit zu hoch |
+| Koeffizienten-Decoder (verlustfreier Weg) | **selbst** (Huffman, baseline + progressiv, Restart-Marker) | ≈ 800 Zeilen; `jpegtran`/`djpeg` (Homebrew) nur als Testorakel, nie ausgeliefert |
+
+Entwicklungswerkzeuge zur Gegenprüfung (nie im Produkt): `cjpeg`/`jpegtran`/`djpeg` aus Homebrew, JPEGmini.app.
+
+---
+
+## 4. Workspace- und Modulstruktur
+
+Angelegt mit `Dokumentation/neues-projekt.sh` (Achtung: Das Skript verlangt einen leeren Zielordner – `PLAN.md` vorher kurz verschieben).
+
+```
+compressed-jpg-cli ──┐
+compressed-jpg-gui ──┴─> compressed-jpg-engine ──> compressed-jpg-codec ─┐
+                          ├─> compressed-jpg-io ─────────────────────────┼─> compressed-jpg-core
+                          └─> compressed-jpg-metric ─────────────────────┘
+compressed-jpg-eval (tools/, nie ausgeliefert)
+```
+
+| Crate | Aufgabe |
+|---|---|
+| `-core` | `Image8` (RGB/Gray, 8 Bit), `Metadata`, `Config`/Profile, `CancelToken`, `Progress`, Fehlertypen. Keine I/O. |
+| `-io` | Decoder (JPEG/PNG/TIFF/WebP/GIF/BMP), Metadaten lesen/schreiben, Ausgabepfad `<name>-compressed.jpg`, atomares Schreiben (`*.part` → umbenennen). |
+| `-codec` | JPEG-Encoder-Schicht (M1 `jpeg-encoder`, M4 eigener mit Trellis), Quantisierungstabellen, Qualitätsschätzung aus Tabellen, Koeffizienten-Transcoder. |
+| `-metric` | SSIMULACRA2 global + Kacheln, Blockartefakt-Detektor, `Verdict { global, tile_p5, blockiness, pass }`. |
+| `-engine` | `job::run_job`: pro Datei laden → Kandidaten suchen → bestes Ergebnis schreiben → `FileReport`. Eingebaute Profile `profiles/*.toml`. Von CLI und GUI gemeinsam genutzt. |
+| `-cli` | `compressed-jpg compress <dateien|ordner> [-p standard] [-o …] [--strip-metadata] [--report json]`, `dump-config`. |
+| `-gui` | eframe/egui nach Framework §6 (Vorlagen `theme.rs`, `i18n.rs`, `flags.rs`, `header.rs`), `open_files.rs` aus Compressed PDF (Drop aufs Icon), `settings.rs`, Vergleichsansicht (M3). |
+| `tools/compressed-jpg-eval` | Korpus-Läufe, Vergleich mit JPEGmini, A/B zwischen Versionen (§7). |
+
+---
+
+## 5. Datenfluss einer Datei
+
+1. Laden → `Image8` + `Metadata` (ICC, EXIF, XMP, IPTC, Orientierung) + bei JPEG: Quantisierungstabellen, Unterabtastung, Dateigröße.
+2. Normalisieren: Alpha auf Weiß, 16 → 8 Bit, Palette → RGB, nahezu graue RGB-Bilder → Graustufen. **Maße unverändert** (Test erzwingt das).
+3. Referenz für das Maß = dekodierte Pixel des Originals.
+4. Suche: für `subsampling ∈ {4:2:0, 4:4:4}` × `q` (Binärsuche) kodieren → dekodieren → `Verdict`. Für die Geschwindigkeit wird zuerst auf repräsentativen Ausschnitten (z. B. 8 Kacheln mit höchster/geringster Textur) vorgesucht, die Endentscheidung immer auf dem ganzen Bild.
+5. Kleinster Kandidat mit `pass` gewinnt; bei JPEG-Eingabe zusätzlich der verlustfreie Kandidat (M4).
+6. Gewinn < Mindestersparnis → „bereits optimal“, keine Datei. Sonst Metadaten einfügen, als `*.part` schreiben, umbenennen.
+7. `FileReport { vorher, nachher, faktor, q, subsampling, score, status }` an CLI/GUI.
+
+Erwartete Laufzeit (Zielwert): 24-Megapixel-Foto ≤ 3 s auf Apple Silicon (8 Kodierungen + Maß auf Ausschnitten, 1 Vollbild-Prüfung).
+
+---
+
+## 6. GUI
+
+Nach Framework §6, Aufbau wie Compressed PDF:
+
+- **Kopfzeile:** Icon, „Compressed JPG“, Untertitel mit Hover-Erklärung (EN/DE), Website-Link (Phase 1: Repo), DE/EN-Flaggen; Startsprache Englisch.
+- **(1) Dateien:** großes Drop-Feld (Dateien und Ordner), Knopf „Dateien laden …“, Drop aufs App-Icon.
+- **(2) Einstellungen:** Profilwahl (`lossless`/`best`/`standard`/`small`), Schalter „Metadaten entfernen“, aufklappbare Feineinstellungen (Schwellen, Mindestersparnis, Unterabtastung erzwingen, Threads); gespeichert in `<Konfig-Ordner>/compressed-jpg/settings.toml`, eigene Profile möglich.
+- **(3) Ergebnis:** Liste je Datei: Name, vorher → nachher, Ersparnis in % und Faktor, Status (OK / bereits optimal / Fehler); Summenzeile. Klick → Vergleichsansicht (M3).
+- **Untere Leiste:** Fortschritt, Abbrechen, Hauptknopf „Komprimieren“.
+- Pflicht: `tests/accessibility.rs` (beide Sprachen), `examples/screenshots.rs`.
+
+---
+
+## 7. Bewertung und Vergleich mit JPEGmini
+
+`compressed-jpg-eval` (Werkzeug, nie ausgeliefert):
+
+- `run corpus/private -p standard -o results/x` – je Bild: Größe Original / unser Ergebnis / JPEGmini, SSIMULACRA2 global und Kachel-Perzentil gegen das Original, PSNR, gewählte `q`/Unterabtastung, Laufzeit → `results.json` + `report.md`.
+- `ab results/a results/b` – Vergleich zweier Versionen; `check` → Exit 1 bei Rückschritt.
+- `--save-crops`: je Bild die drei schlechtesten Kacheln von Original / uns / JPEGmini nebeneinander als PNG für die Sichtprüfung.
+
+**Abnahmekriterien (auf deinem Vergleichskorpus, Profil `standard`):**
+1. Maße und Ausrichtung aller Ausgaben identisch mit dem Original; ICC-Profil vorhanden, wenn das Original eins hatte.
+2. Median-Größe ≤ 105 % von JPEGmini (M1-Ziel ≤ 115 %, nach M4 ≤ 100 %).
+3. Qualität nicht schlechter als JPEGmini: Kachel-Perzentil ≥ JPEGmini-Wert − 1 bei ≥ 90 % der Bilder.
+4. Sichtprüfung der schlechtesten 10 Bilder bei 100 % ohne auffällige Artefakte (durch dich).
+
+Öffentliche Testbilder für Unit-Tests: synthetisch erzeugt (Verläufe, Text, Rauschen, Kanten); ein fiktives Beispielfoto für `docs/sample/` erst in Phase 2. Keine privaten Fotos ins Repo.
+
+---
+
+## 8. Meilensteine
+
+| M | Inhalt | Fertig, wenn |
+|---|---|---|
+| **M0 Projekt anlegen** | `neues-projekt.sh`, `CLAUDE.md`, Workspace-Gerüst, `deny.toml`, kurzes README EN/DE (Phase 1), Palette ins Framework, Icon-Entwürfe, `git init`; öffentliches Repo `Marduk4all/compressed-jpg` **nach deiner Bestätigung**. Vergleichsbilder nach `corpus/private/`. | Pflicht-Befehle grün, Icon gewählt |
+| **M1 Kern + CLI** | Decoder, Metadaten-Durchreichen, `jpeg-encoder` mit optimierter Huffman/progressiv, Qualitätssuche mit SSIMULACRA2 global + Kacheln, Profile, Namensschema, „bereits optimal“. | CLI läuft auf dem Korpus, Kriterium 1 erfüllt, Größe ≤ 115 % JPEGmini |
+| **M2 Bewertung** | `compressed-jpg-eval run/ab/check`, Crops, Kalibrierung der Schwellen gegen JPEGmini, Blockartefakt-Detektor, 4:2:0/4:4:4-Entscheidung. | Bericht über den Korpus, Kriterium 3 erfüllt |
+| **M3 GUI** | Komplette GUI nach §6, Drop aufs Icon, Einstellungen speichern, Vergleichsansicht, Barrierefreiheitstest, Screenshots, `macos-app.sh`. | App läuft auf macOS, Test grün |
+| **M4 Mehr Kompression** | Eigener Encoder: Wahrnehmungs-Quanttabellen, Trellis-Quantisierung, optimierte progressive Scans; Koeffizienten-Transcoder (`lossless`-Profil, CMYK). Regelmäßig mit `eval check` gegen M2. | Größe ≤ 100 % JPEGmini bei gleicher Qualität |
+| **M5 Auslieferung** | CI/Release-Workflows (Universal-Binary, Windows x64/ARM64, Linux glibc + musl-CLI), `THIRD_PARTY_LICENSES.txt`, Prototyp-Release `v0.1.0`. Optional: HEIC über ImageIO (macOS). | Release startet auf allen drei Plattformen |
+| Phase 2 | Website, volle Doku, Social Preview, Familien-Menüs – **nur nach deiner ausdrücklichen Freigabe** (Framework §10). | |
+
+---
+
+## 9. Risiken
+
+| Risiko | Gegenmaßnahme |
+|---|---|
+| SSIMULACRA2 bewertet manche Artefakte (Banding in Himmel, Blockkanten) zu mild | Kachel-Perzentil statt Mittelwert, eigener Blockartefakt-Detektor, Kalibrierung an den schlechtesten JPEGmini-Vergleichskacheln |
+| Laufzeit (8+ Kodierungen + Maß bei 24–50 MP) | Vorsuche auf Ausschnitten, Maß auf halber Auflösung für die Grobsuche, rayon über Dateien |
+| JPEGmini nur mit Trellis/eigenen Tabellen erreichbar | M4 eingeplant; M1-Ziel bewusst bei ≤ 115 % |
+| Farbverschiebung durch verlorenes ICC-Profil | ICC immer übernehmen, Test mit Display-P3-Bild |
+| Erneutes Komprimieren eigener Ausgaben verschlechtert schleichend | `-compressed.jpg` überspringen; Qualitätsdeckel aus geschätzter Original-Qualität; Referenz ist immer die gegebene Datei |
+| Abhängigkeit `ssimulacra2` passt nicht (Lizenz, Laufzeit, Wartung) | eigenes Maß (SSIM in XYB-Farbraum, Kacheln) als Ersatz ≈ 400 Zeilen |

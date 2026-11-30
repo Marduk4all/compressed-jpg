@@ -1,0 +1,26 @@
+[package]
+name = "compressed-jpg-cli"
+description = "Command line: compressed-jpg compress / dump-config."
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+authors.workspace = true
+repository.workspace = true
+publish = false
+keywords.workspace = true
+categories.workspace = true
+
+[[bin]]
+name = "compressed-jpg"
+path = "src/main.rs"
+
+[dependencies]
+compressed-jpg-core.workspace = true
+compressed-jpg-engine.workspace = true
+compressed-jpg-io.workspace = true
+anyhow.workspace = true
+clap.workspace = true
+toml.workspace = true
+
+[lints]
+workspace = true

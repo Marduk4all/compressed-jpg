@@ -1,0 +1,356 @@
+//! Gemeinsamer Auftrag für CLI und GUI: eingebaute Profile laden und Dateien
+//! komprimieren. Je Bild wird die Qualität gesucht (`search`), die kleinste
+//! gültige Variante mit den Metadaten der Eingabe geschrieben.
+
+use std::path::{Path, PathBuf};
+
+use compressed_jpg_codec::{Sampling, estimate_quality, scale_to_quality};
+use compressed_jpg_core::{CancelToken, Config, Error, Subsampling};
+use compressed_jpg_metric::Verdict;
+
+pub mod rating;
+pub mod search;
+
+/// Eingebaute Profile in Anzeigereihenfolge.
+pub const PROFILES: [&str; 4] = ["lossless", "best", "standard", "small"];
+/// Vorgabeprofil.
+pub const DEFAULT_PROFILE: &str = "standard";
+
+fn profile_toml(name: &str) -> Option<&'static str> {
+    Some(match name {
+        "lossless" => include_str!("../profiles/lossless.toml"),
+        "best" => include_str!("../profiles/best.toml"),
+        "standard" => include_str!("../profiles/standard.toml"),
+        "small" => include_str!("../profiles/small.toml"),
+        _ => return None,
+    })
+}
+
+/// Eingebautes Profil als vollständige Konfiguration.
+pub fn profile(name: &str) -> Result<Config, Error> {
+    let text = profile_toml(name).ok_or_else(|| Error::UnknownProfile(name.to_string()))?;
+    let mut cfg = parse_config(text)?;
+    cfg.profile = Some(name.to_string());
+    Ok(cfg)
+}
+
+/// Konfiguration aus TOML lesen und prüfen.
+pub fn parse_config(text: &str) -> Result<Config, Error> {
+    let cfg: Config = toml::from_str(text).map_err(|e| Error::InvalidConfig(e.to_string()))?;
+    cfg.validate()?;
+    Ok(cfg)
+}
+
+/// Ergebnis einer Datei.
+#[derive(Debug, Clone, PartialEq)]
+pub enum Outcome {
+    /// Neue Datei geschrieben.
+    Written { output: PathBuf, output_bytes: u64 },
+    /// Ersparnis unter der Mindestgrenze, keine Datei geschrieben.
+    AlreadyOptimal,
+}
+
+/// Bericht über eine Datei.
+#[derive(Debug, Clone, PartialEq)]
+pub struct FileReport {
+    pub input: PathBuf,
+    pub input_bytes: u64,
+    pub outcome: Outcome,
+    pub width: usize,
+    pub height: usize,
+    /// Gewählte Qualität (IJG-Skala, Zwischenwerte möglich) für Helligkeit
+    /// und Farbe sowie die Abtastung.
+    pub quality: Option<f64>,
+    pub chroma_quality: Option<f64>,
+    pub sampling: Option<&'static str>,
+    /// Urteil des Wahrnehmungsmaßes über alle Kacheln.
+    pub verdict: Option<Verdict>,
+    /// Qualitätskontrolle (falls eingeschaltet): Farbabweichung ΔE 2000 auf
+    /// 8×8-Blöcken und PSNR der Helligkeit, jeweils gegen das Original.
+    pub color: Option<compressed_jpg_metric::ColorDiff>,
+    pub psnr_y: Option<f64>,
+    /// Geschätzte Qualität der JPEG-Eingabe.
+    pub source_quality: Option<u8>,
+    pub warnings: Vec<String>,
+}
+
+/// Abtastungen, die für ein Bild probiert werden.
+fn samplings(
+    cfg: &Config,
+    gray: bool,
+    jpeg: Option<&compressed_jpg_core::JpegInfo>,
+) -> Vec<Sampling> {
+    if gray {
+        return vec![Sampling::S444]; // für Graubilder bedeutungslos
+    }
+    match cfg.subsampling {
+        Subsampling::S420 => vec![Sampling::S420],
+        Subsampling::S422 => vec![Sampling::S422],
+        Subsampling::S444 => vec![Sampling::S444],
+        Subsampling::Auto => match jpeg
+            .and_then(|j| Sampling::from_factors(*j.sampling.first()?, *j.sampling.get(1)?))
+        {
+            Some(s) => vec![s],
+            None => vec![Sampling::S420, Sampling::S444],
+        },
+    }
+}
+
+/// Ereignisse von [`Engine::compress_many`] (Index in der Auftragsliste).
+pub enum BatchEvent {
+    Started(usize),
+    Finished(usize, Result<Box<FileReport>, Error>),
+}
+
+pub struct Engine {
+    config: Config,
+    pool: Option<rayon::ThreadPool>,
+}
+
+impl Engine {
+    pub fn new(config: Config) -> Result<Self, Error> {
+        config.validate()?;
+        let pool = if config.threads > 0 {
+            Some(
+                rayon::ThreadPoolBuilder::new()
+                    .num_threads(config.threads)
+                    .build()
+                    .map_err(|e| Error::InvalidConfig(format!("threads: {e}")))?,
+            )
+        } else {
+            None
+        };
+        Ok(Engine { config, pool })
+    }
+
+    pub fn config(&self) -> &Config {
+        &self.config
+    }
+
+    /// Eine Datei komprimieren: Ergebnis nach `output` (wird nie überschrieben).
+    pub fn compress_file(
+        &self,
+        input: &Path,
+        output: &Path,
+        cancel: &CancelToken,
+    ) -> Result<FileReport, Error> {
+        let (mut report, bytes) = self.compress_to_bytes(input, cancel)?;
+        if let Some(bytes) = bytes {
+            if cancel.is_cancelled() {
+                return Err(Error::Cancelled);
+            }
+            compressed_jpg_io::write_new(output, &bytes)?;
+            report.outcome = Outcome::Written {
+                output: output.to_path_buf(),
+                output_bytes: bytes.len() as u64,
+            };
+        }
+        Ok(report)
+    }
+
+    /// Mehrere Dateien bearbeiten, `config.parallel_files` gleichzeitig.
+    /// `jobs` = (Eingabe, Ausgabe). Ereignisse kommen in Abschlussreihenfolge;
+    /// jedes Ergebnis ist dasselbe wie bei einzelner Bearbeitung.
+    pub fn compress_many(
+        &self,
+        jobs: &[(PathBuf, PathBuf)],
+        cancel: &CancelToken,
+        on_event: &(dyn Fn(BatchEvent) + Sync),
+    ) {
+        let next = std::sync::atomic::AtomicUsize::new(0);
+        let workers = self.config.parallel_files.clamp(1, jobs.len().max(1));
+        std::thread::scope(|s| {
+            for _ in 0..workers {
+                s.spawn(|| {
+                    loop {
+                        if cancel.is_cancelled() {
+                            break;
+                        }
+                        let i = next.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+                        let Some((input, output)) = jobs.get(i) else {
+                            break;
+                        };
+                        on_event(BatchEvent::Started(i));
+                        let r = self.compress_file(input, output, cancel).map(Box::new);
+                        on_event(BatchEvent::Finished(i, r));
+                    }
+                });
+            }
+        });
+    }
+
+    /// Wie [`Engine::compress_file`], schreibt aber nichts: liefert die Bytes,
+    /// falls sich das Schreiben lohnt (sonst `None`, Bericht „bereits optimal“).
+    pub fn compress_to_bytes(
+        &self,
+        input: &Path,
+        cancel: &CancelToken,
+    ) -> Result<(FileReport, Option<Vec<u8>>), Error> {
+        match &self.pool {
+            Some(p) => p.install(|| self.run(input, cancel)),
+            None => self.run(input, cancel),
+        }
+    }
+
+    fn run(
+        &self,
+        input: &Path,
+        cancel: &CancelToken,
+    ) -> Result<(FileReport, Option<Vec<u8>>), Error> {
+        let cfg = &self.config;
+        if cancel.is_cancelled() {
+            return Err(Error::Cancelled);
+        }
+        let loaded = compressed_jpg_io::load(input)?;
+        if cfg.lossless && loaded.jpeg.is_some() {
+            return Err(Error::NotImplemented(
+                "lossless re-encoding of JPEGs (milestone M4)",
+            ));
+        }
+        let mut img = loaded.image;
+        if img.channels == 3 && loaded.jpeg.is_none() && img.is_gray() {
+            img = img.to_gray();
+        }
+        let source_quality = loaded.jpeg.as_ref().and_then(|j| {
+            let id = *j.component_tables.first()? as usize;
+            Some(estimate_quality(j.qtables.get(id)?.as_ref()?))
+        });
+        let mut report = FileReport {
+            input: input.to_path_buf(),
+            input_bytes: loaded.input_bytes,
+            outcome: Outcome::AlreadyOptimal,
+            width: img.width,
+            height: img.height,
+            quality: None,
+            chroma_quality: None,
+            sampling: None,
+            verdict: None,
+            color: None,
+            psnr_y: None,
+            source_quality,
+            warnings: loaded.warnings,
+        };
+
+        // Kleinster Kandidat, der das Ziel hält; sonst der beste verfügbare.
+        let mut best: Option<search::Candidate> = None;
+        for s in samplings(cfg, img.channels == 1, loaded.jpeg.as_ref()) {
+            // Gleiche Abtastung wie das Eingabe-JPEG: dessen Farbebenen zurückgewinnen
+            let restore = loaded.jpeg.as_ref().is_some_and(|j| {
+                j.sampling.len() >= 2
+                    && Sampling::from_factors(j.sampling[0], j.sampling[1]) == Some(s)
+            });
+            let c = search::search(&img, cfg, s, restore, cancel)?;
+            let better = match &best {
+                None => true,
+                Some(b) => {
+                    (c.meets_target, std::cmp::Reverse(c.bytes.len()))
+                        > (b.meets_target, std::cmp::Reverse(b.bytes.len()))
+                }
+            };
+            if better {
+                best = Some(c);
+            }
+        }
+        let Some(best) = best else {
+            return Err(Error::Unsupported("no sampling to try".into()));
+        };
+        if !best.meets_target {
+            report.warnings.push(
+                "quality target not reached even at the highest allowed quality; written at that quality".into(),
+            );
+        }
+        let bytes =
+            compressed_jpg_io::with_metadata(&best.bytes, &loaded.meta, cfg.strip_metadata)?;
+        report.quality = Some(scale_to_quality(best.scale_milli));
+        report.chroma_quality = Some(scale_to_quality(best.chroma_scale_milli));
+        report.sampling = Some(if img.channels == 1 {
+            "gray"
+        } else {
+            best.sampling.label()
+        });
+        report.verdict = Some(best.verdict);
+        report.color = best.color;
+        report.psnr_y = best.psnr_y;
+
+        let limit = loaded.input_bytes as f64 * (1.0 - cfg.min_saving_percent / 100.0);
+        if bytes.len() as f64 > limit {
+            return Ok((report, None));
+        }
+        Ok((report, Some(bytes)))
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn all_builtin_profiles_parse() {
+        for p in PROFILES {
+            let c = profile(p).unwrap();
+            assert_eq!(c.profile.as_deref(), Some(p));
+        }
+        assert!(profile("nope").is_err());
+    }
+
+    #[test]
+    fn profiles_get_stricter_towards_best() {
+        let small = profile("small").unwrap();
+        let std = profile("standard").unwrap();
+        let best = profile("best").unwrap();
+        assert!(small.thresholds.tiles < std.thresholds.tiles);
+        assert!(std.thresholds.tiles < best.thresholds.tiles);
+    }
+
+    #[test]
+    fn default_config_matches_standard_profile() {
+        assert_eq!(Config::default(), profile("standard").unwrap());
+    }
+
+    #[test]
+    fn dumped_config_round_trips() {
+        let c = profile(DEFAULT_PROFILE).unwrap();
+        let text = toml::to_string(&c).unwrap();
+        assert_eq!(parse_config(&text).unwrap(), c);
+    }
+
+    /// Ende-zu-Ende: PNG rein, JPEG gleicher Größe raus, Original unverändert.
+    #[test]
+    fn png_to_jpeg_keeps_dimensions() {
+        let dir = std::env::temp_dir().join(format!("cjpg-engine-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        // Fotoähnlich: Verlauf mit Helligkeitsrauschen (PNG kann das schlecht packen)
+        let (w, h) = (300u32, 200u32);
+        let mut s = 3u32;
+        let mut px = Vec::with_capacity((w * h * 3) as usize);
+        for y in 0..h {
+            for x in 0..w {
+                s = s.wrapping_mul(1_664_525).wrapping_add(1_013_904_223);
+                let n = s >> 27;
+                let v = (60 + x * 120 / w + y * 40 / h + n) as u8;
+                px.extend_from_slice(&[v, v.saturating_sub(15), v.saturating_sub(40)]);
+            }
+        }
+        let input = dir.join("t.png");
+        {
+            let f = std::fs::File::create(&input).unwrap();
+            let mut enc = png::Encoder::new(f, w, h);
+            enc.set_color(png::ColorType::Rgb);
+            enc.set_depth(png::BitDepth::Eight);
+            enc.write_header().unwrap().write_image_data(&px).unwrap();
+        }
+        let before = std::fs::read(&input).unwrap();
+        let out = compressed_jpg_io::compressed_path(&input);
+        let engine = Engine::new(profile("standard").unwrap()).unwrap();
+        let r = engine
+            .compress_file(&input, &out, &CancelToken::new())
+            .unwrap();
+        let Outcome::Written { output, .. } = &r.outcome else {
+            panic!("nothing written: {r:?}");
+        };
+        let back = compressed_jpg_io::load(output).unwrap();
+        assert_eq!((back.image.width, back.image.height), (300, 200));
+        assert_eq!(std::fs::read(&input).unwrap(), before);
+        std::fs::remove_dir_all(&dir).unwrap();
+    }
+}

@@ -1,0 +1,69 @@
+[workspace]
+resolver = "3"
+# Entwicklerwerkzeuge unter tools/ nur bei Bedarf bauen (nie ausgeliefert).
+members = ["crates/*", "tools/*"]
+default-members = ["crates/*"]
+
+[workspace.package]
+version = "0.1.0"
+edition = "2024"
+license = "MIT OR Apache-2.0"
+authors = ["The Compressed JPG authors"]
+repository = "https://github.com/Marduk4all/compressed-jpg"
+# homepage: in Phase 1 identisch mit `repository` – Cargo warnt dann (redundant_homepage).
+# Nach Freigabe (Phase 2): homepage = "https://marduk4all.github.io/compressed-jpg/" und in den Crates homepage.workspace = true.
+keywords = ["jpeg", "image-compression", "photo", "optimizer", "perceptual"]
+categories = ["multimedia::images", "command-line-utilities"]
+
+[workspace.dependencies]
+compressed-jpg-core = { path = "crates/compressed-jpg-core" }
+compressed-jpg-io = { path = "crates/compressed-jpg-io" }
+compressed-jpg-codec = { path = "crates/compressed-jpg-codec" }
+compressed-jpg-metric = { path = "crates/compressed-jpg-metric" }
+compressed-jpg-engine = { path = "crates/compressed-jpg-engine" }
+# Standardversionen der Familie (FRAMEWORK.md §3) – nur gemeinsam anheben.
+thiserror = "2.0"
+anyhow = "1.0"
+clap = { version = "4.6", features = ["derive"] }
+serde = { version = "1.0", features = ["derive"] }
+toml = "1.2"
+eframe = { version = "0.37", default-features = false, features = ["default_fonts", "glow", "wayland", "x11", "accesskit", "clipboard", "links"] }
+rfd = "0.18"
+rayon = "1.12"
+serde_json = "1.0"
+# Bildformate und JPEG (PLAN.md F2, freigegeben 2026-11-30)
+jpeg-decoder = { version = "0.3", default-features = false, features = ["rayon", "platform_independent"] }
+png = "0.18"
+tiff = "0.11"
+image-webp = "0.2"
+gif = "0.14"
+jpeg-encoder = "0.7"
+# Wahrnehmungsmaß (BSD-2-Clause)
+ssimulacra2 = "0.5"
+egui_kittest = { version = "0.37", features = ["eframe", "wgpu", "snapshot"] }
+
+[workspace.lints.rust]
+unsafe_code = "forbid"
+
+[workspace.lints.clippy]
+unwrap_used = "warn"
+panic = "warn"
+
+[profile.release]
+lto = "thin"
+codegen-units = 1
+
+[profile.dev.package."*"]
+opt-level = 2
+
+# In jedem Crate:
+# [package]
+# version.workspace = true
+# edition.workspace = true
+# license.workspace = true
+# authors.workspace = true
+# repository.workspace = true
+# homepage.workspace = true
+#
+# [lints]
+# workspace = true

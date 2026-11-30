@@ -1,0 +1,20 @@
+[package]
+name = "compressed-jpg-io"
+description = "Image decoders, metadata passthrough, output naming and atomic writing."
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+authors.workspace = true
+repository.workspace = true
+publish = false
+
+[dependencies]
+compressed-jpg-core.workspace = true
+jpeg-decoder.workspace = true
+png.workspace = true
+tiff.workspace = true
+image-webp.workspace = true
+gif.workspace = true
+
+[lints]
+workspace = true

@@ -1,0 +1,85 @@
+//! Kopfzeile der App (FRAMEWORK.md §6): Icon, Name, Untertitel, Website, Sprache.
+//! Herkunft: Compressed PDF, `crates/compressed-pdf-gui/src/app.rs`, Panel "top" (MIT OR Apache-2.0).
+//!
+//! Einbau: Felder `logo: Option<egui::TextureHandle>` und
+//! `flags: Option<[egui::TextureHandle; 2]>` im `App`-Struct, dann in `ui()`
+//! vor dem `CentralPanel` aufrufen: `header(ui, &mut self.lang, &mut self.logo, &mut self.flags);`
+//! Untertitel und Erklärung (DE, EN) projektspezifisch anpassen.
+
+use eframe::egui::{self, RichText};
+
+use crate::app::{APP_NAME, WEBSITE};
+use crate::i18n::Lang;
+use crate::theme;
+
+pub fn header(
+    ui: &mut egui::Ui,
+    lang: &mut Lang,
+    logo: &mut Option<egui::TextureHandle>,
+    flags: &mut Option<[egui::TextureHandle; 2]>,
+) {
+    let l = *lang;
+    egui::Panel::top("top").show(ui, |ui| {
+        ui.horizontal(|ui| {
+            // 1. App-Icon, 30 px
+            let logo = logo.get_or_insert_with(|| {
+                let img = eframe::icon_data::from_png_bytes(include_bytes!("../../../assets/icon-256.png"))
+                    .map(|d| egui::ColorImage::from_rgba_unmultiplied([d.width as usize, d.height as usize], &d.rgba))
+                    .unwrap_or_else(|_| egui::ColorImage::new([1, 1], vec![egui::Color32::TRANSPARENT]));
+                ui.ctx().load_texture("app-icon", img, egui::TextureOptions::LINEAR)
+            });
+            ui.add(egui::Image::new(&*logo).fit_to_exact_size(egui::vec2(30.0, 30.0)));
+
+            // 2. Name, 3. Untertitel mit Erklärung beim Darüberfahren
+            ui.label(RichText::new(APP_NAME).heading().strong().color(theme::ACCENT));
+            // Programmversion, klein neben dem Namen
+            ui.label(RichText::new(format!("v{}", crate::app::VERSION)).small().weak())
+                .on_hover_text(l.t("Programmversion", "Program version"));
+            ui.label(
+                RichText::new(l.t(
+                    "Intelligente JPEG-Optimierung",
+                    "Smart Perceptual JPEG Optimization",
+                ))
+                .strong()
+                .color(theme::ACCENT2),
+            )
+            .on_hover_text(l.t(
+                "Jedes Bild wird mehrfach als JPEG kodiert. Ein Wahrnehmungsmaß vergleicht jedes Ergebnis \
+                 Kachel für Kachel mit dem Original; gespeichert wird die kleinste Datei ohne sichtbaren \
+                 Unterschied. Pixelmaße, Farbprofil und Metadaten bleiben erhalten.",
+                "Each image is encoded as JPEG several times. A perceptual metric compares every result \
+                 with the original, tile by tile; the smallest file without a visible difference is kept. \
+                 Pixel size, color profile and metadata are preserved.",
+            ));
+
+            // 4. Rechts: Sprachumschaltung mit Flaggen, Trenner, Website-Link
+            ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                let flags = flags.get_or_insert_with(|| {
+                    let opts = egui::TextureOptions::LINEAR;
+                    [
+                        ui.ctx().load_texture("flag-de", crate::flags::image(Lang::De, 36), opts),
+                        ui.ctx().load_texture("flag-en", crate::flags::image(Lang::En, 36), opts),
+                    ]
+                });
+                for (lg, label, tip, tex) in
+                    [(Lang::De, "DE", "Deutsch", &flags[0]), (Lang::En, "EN", "English", &flags[1])]
+                {
+                    let h = 12.0;
+                    let img = egui::Image::new(tex)
+                        .fit_to_exact_size(egui::vec2(h * crate::flags::aspect(lg), h))
+                        .corner_radius(2.0);
+                    if ui.add(egui::Button::selectable(*lang == lg, (img, label))).on_hover_text(tip).clicked() {
+                        *lang = lg;
+                    }
+                }
+                ui.separator();
+                // Deutsche Seite unter /de/, englische unter der Wurzel.
+                let url = match *lang {
+                    Lang::De => format!("{WEBSITE}de/"),
+                    Lang::En => WEBSITE.to_string(),
+                };
+                ui.hyperlink_to(RichText::new("Website").color(theme::ACCENT), &url).on_hover_text(&url);
+            });
+        });
+    });
+}

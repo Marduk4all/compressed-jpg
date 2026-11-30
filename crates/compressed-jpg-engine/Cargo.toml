@@ -1,0 +1,24 @@
+[package]
+name = "compressed-jpg-engine"
+description = "Job runner shared by CLI and GUI: built-in profiles, per-file search, reports."
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+authors.workspace = true
+repository.workspace = true
+publish = false
+
+[dependencies]
+compressed-jpg-io.workspace = true
+compressed-jpg-codec.workspace = true
+compressed-jpg-metric.workspace = true
+rayon.workspace = true
+compressed-jpg-core.workspace = true
+thiserror.workspace = true
+toml.workspace = true
+
+[lints]
+workspace = true
+
+[dev-dependencies]
+png.workspace = true
