@@ -11,8 +11,12 @@ use compressed_jpg_metric::Verdict;
 pub mod rating;
 pub mod search;
 
-/// Eingebaute Profile in Anzeigereihenfolge.
-pub const PROFILES: [&str; 4] = ["lossless", "best", "standard", "small"];
+/// Eingebaute Profile in Anzeigereihenfolge (Auswahl in GUI und CLI).
+/// `lossless` fehlt hier bewusst, bis M4 das verlustfreie Neuverpacken bringt;
+/// das Profil bleibt über [`profile`] ladbar (Tests, spätere Versionen).
+pub const PROFILES: [&str; 3] = ["best", "standard", "small"];
+/// Alle eingebauten Profile, auch die noch nicht angebotenen.
+pub const ALL_PROFILES: [&str; 4] = ["lossless", "best", "standard", "small"];
 /// Vorgabeprofil.
 pub const DEFAULT_PROFILE: &str = "standard";
 
@@ -286,7 +290,7 @@ mod tests {
 
     #[test]
     fn all_builtin_profiles_parse() {
-        for p in PROFILES {
+        for p in ALL_PROFILES {
             let c = profile(p).unwrap();
             assert_eq!(c.profile.as_deref(), Some(p));
         }

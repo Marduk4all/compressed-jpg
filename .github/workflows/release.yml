@@ -81,7 +81,9 @@ jobs:
           for b in compressed-jpg compressed-jpg-gui; do
             f="target/${{ matrix.target }}/release/$b$x"; [ -f "$f" ] && cp "$f" "dist/$name/"
           done
-          cp README.md README.de.md LICENSE-MIT LICENSE-APACHE THIRD_PARTY_LICENSES.txt docs/GUIDE.md docs/ANLEITUNG.md "dist/$name/"
+          cp README.md README.de.md LICENSE-MIT LICENSE-APACHE THIRD_PARTY_LICENSES.txt "dist/$name/"
+          # Anleitungen gibt es erst in Phase 2 (FRAMEWORK.md §10)
+          for f in docs/GUIDE.md docs/ANLEITUNG.md; do [ -f "$f" ] && cp "$f" "dist/$name/"; done
           [ -f "dist/$name/compressed-jpg-gui$x" ] && cp -r licenses "dist/$name/"
           if [[ "${{ matrix.target }}" == *linux-gnu* ]]; then mkdir -p "dist/$name/scripts" && cp scripts/linux-desktop.sh "dist/$name/scripts/" && mkdir -p "dist/$name/assets" && cp assets/icon-256.png "dist/$name/assets/"; fi
           cd dist
@@ -119,7 +121,9 @@ jobs:
             chmod +x "dist/$name/$b"; lipo -info "dist/$name/$b"
           done
           "dist/$name/compressed-jpg" --version
-          cp README.md README.de.md LICENSE-MIT LICENSE-APACHE THIRD_PARTY_LICENSES.txt docs/GUIDE.md docs/ANLEITUNG.md "dist/$name/"
+          cp README.md README.de.md LICENSE-MIT LICENSE-APACHE THIRD_PARTY_LICENSES.txt "dist/$name/"
+          # Anleitungen gibt es erst in Phase 2 (FRAMEWORK.md §10)
+          for f in docs/GUIDE.md docs/ANLEITUNG.md; do [ -f "$f" ] && cp "$f" "dist/$name/"; done
           cp -r licenses "dist/$name/"
           scripts/macos-app.sh "dist/$name/compressed-jpg-gui" "dist/$name"
           cd dist && tar czf "$name.tar.gz" "$name" && rm -r "$name"
