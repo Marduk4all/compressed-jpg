@@ -197,7 +197,8 @@ impl Engine {
     }
 
     /// Profil `lossless` bei JPEG-Eingaben: dieselben DCT-Koeffizienten und
-    /// Quantisierungstabellen, nur optimal neu entropiekodiert – pixelidentisch.
+    /// Quantisierungstabellen, nur optimal neu entropiekodiert (progressiv,
+    /// wenn eingestellt) – pixelidentisch.
     /// Alle APP-Segmente außer MPF bleiben (auch Adobe-APP14).
     fn run_lossless(
         &self,
@@ -211,7 +212,7 @@ impl Engine {
         if cancel.is_cancelled() {
             return Err(Error::Cancelled);
         }
-        let encoded = compressed_jpg_codec::coeff::encode_baseline(&coefs)?;
+        let encoded = repack(&coefs, cfg.progressive)?;
         let segments = compressed_jpg_io::jpeg_markers::parse(&data)
             .map(|p| p.segments)
             .unwrap_or_default()
@@ -325,8 +326,14 @@ impl Engine {
                 "quality target not reached even at the highest allowed quality; written at that quality".into(),
             );
         }
-        let bytes =
-            compressed_jpg_io::with_metadata(&best.bytes, &loaded.meta, cfg.strip_metadata)?;
+        // Dieselben Koeffizienten optimal neu entropiekodieren (M4b):
+        // pixelidentisch, nur kleiner; im Zweifel bleibt die Encoder-Ausgabe.
+        let encoded = compressed_jpg_codec::coeff::decode(&best.bytes)
+            .and_then(|c| repack(&c, cfg.progressive))
+            .ok()
+            .filter(|r| r.len() < best.bytes.len());
+        let encoded = encoded.as_deref().unwrap_or(&best.bytes);
+        let bytes = compressed_jpg_io::with_metadata(encoded, &loaded.meta, cfg.strip_metadata)?;
         report.quality = Some(scale_to_quality(best.scale_milli));
         report.chroma_quality = Some(scale_to_quality(best.chroma_scale_milli));
         report.sampling = Some(if img.channels == 1 {
@@ -344,6 +351,21 @@ impl Engine {
         }
         Ok((report, Some(bytes)))
     }
+}
+
+/// Koeffizienten verlustfrei neu kodieren: progressiv (wenn gewünscht) oder
+/// Baseline – das kleinere Ergebnis. Bei sehr kleinen Bildern gewinnt oft
+/// Baseline, weil progressive Scans je eigene Tabellen und Köpfe brauchen.
+fn repack(
+    coefs: &compressed_jpg_codec::coeff::CoefImage,
+    progressive: bool,
+) -> Result<Vec<u8>, Error> {
+    let base = compressed_jpg_codec::coeff::encode_baseline(coefs)?;
+    if !progressive {
+        return Ok(base);
+    }
+    let prog = compressed_jpg_codec::coeff::encode_progressive(coefs)?;
+    Ok(if prog.len() < base.len() { prog } else { base })
 }
 
 #[cfg(test)]

@@ -1,6 +1,6 @@
 //! Prüfwerkzeug (Entwicklung): JPEGs über die DCT-Koeffizienten verlustfrei
-//! neu verpacken, Pixelgleichheit mit jpeg-decoder prüfen, Größen ausgeben.
-//! Aufruf: … --example repack -- a.jpg [b.jpg …]
+//! neu verpacken (Baseline und progressiv), Pixelgleichheit mit jpeg-decoder prüfen, Größen ausgeben.
+//! Aufruf: [REPACK_OUT=ordner] … --example repack -- a.jpg [b.jpg …]
 #![allow(clippy::unwrap_used)]
 
 fn pixels(d: &[u8]) -> Vec<u8> {
@@ -21,18 +21,27 @@ fn main() {
                 continue;
             }
         };
-        let out = compressed_jpg_codec::coeff::encode_baseline(&ci).unwrap();
+        let base = compressed_jpg_codec::coeff::encode_baseline(&ci).unwrap();
+        let prog = compressed_jpg_codec::coeff::encode_progressive(&ci).unwrap();
         let secs = t.elapsed().as_secs_f64();
-        let same = pixels(&data) == pixels(&out);
+        let px = pixels(&data);
+        let same = px == pixels(&base) && px == pixels(&prog);
         ok &= same;
+        if let Some(dir) = std::env::var_os("REPACK_OUT") {
+            let name = std::path::Path::new(&p).file_stem().unwrap().to_owned();
+            let mut f = std::path::PathBuf::from(dir).join(name);
+            f.set_extension("prog.jpg");
+            std::fs::write(f, &prog).unwrap();
+        }
         println!(
-            "{:<40} {:>9} -> {:>9} Bytes (Bilddaten) {:.2}s {}",
+            "{:<40} {:>9} -> {:>9} baseline {:>9} progressiv {:.2}s {}",
             std::path::Path::new(&p)
                 .file_name()
                 .unwrap()
                 .to_string_lossy(),
             data.len(),
-            out.len(),
+            base.len(),
+            prog.len(),
             secs,
             if same { "pixelgleich" } else { "ABWEICHUNG" }
         );
