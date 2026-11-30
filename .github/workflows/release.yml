@@ -37,6 +37,10 @@ jobs:
           - { target: x86_64-unknown-linux-musl, os: ubuntu-latest, asset: linux-x64-cli-only }
           - { target: x86_64-unknown-linux-gnu, os: ubuntu-latest, asset: linux-x64 }
     runs-on: ${{ matrix.os }}
+    # Bekommt GitHub keinen macOS-Rechner (seit 30.11.2026 mehrfach so), soll
+    # das Release mit Linux/Windows trotzdem entstehen; das macOS-Paket wird
+    # dann lokal gebaut und angehängt (Ablauf in PLAN.md, „Release v0.1.0“).
+    continue-on-error: ${{ contains(matrix.target, 'apple') }}
     steps:
       - uses: actions/checkout@v7
       - uses: dtolnay/rust-toolchain@stable
@@ -105,6 +109,8 @@ jobs:
   universal:
     name: macOS Universal
     needs: build
+    if: ${{ !cancelled() }}
+    continue-on-error: true
     runs-on: macos-15
     steps:
       - uses: actions/checkout@v7
@@ -134,7 +140,7 @@ jobs:
 
   release:
     name: GitHub-Release
-    if: github.ref_type == 'tag'
+    if: ${{ !cancelled() && github.ref_type == 'tag' }}
     needs: [build, universal]
     runs-on: ubuntu-latest
     permissions:
@@ -149,6 +155,11 @@ jobs:
         run: |
           cd dist
           rm -f compressed-jpg compressed-jpg-gui
+          # Linux und Windows müssen vollständig sein; macOS darf fehlen (siehe oben)
+          for a in linux-x64.tar.gz linux-x64-cli-only.tar.gz windows-x64.zip windows-arm64.zip; do
+            ls compressed-jpg-*-$a >/dev/null || { echo "::error::Paket fehlt: $a"; exit 1; }
+          done
+          ls compressed-jpg-*-macos.tar.gz >/dev/null 2>&1 || echo "::warning::macOS-Paket fehlt – lokal bauen und mit gh release upload anhängen"
           sha256sum compressed-jpg-* > SHA256SUMS.txt
           cat SHA256SUMS.txt
       - name: Release anlegen
