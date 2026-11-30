@@ -13,5 +13,8 @@ compressed-jpg-core.workspace = true
 jpeg-encoder.workspace = true
 rayon.workspace = true
 
+[dev-dependencies]
+jpeg-decoder.workspace = true
+
 [lints]
 workspace = true

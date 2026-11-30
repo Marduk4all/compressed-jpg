@@ -773,6 +773,7 @@ name = "compressed-jpg-codec"
 version = "0.1.0"
 dependencies = [
  "compressed-jpg-core",
+ "jpeg-decoder",
  "jpeg-encoder",
  "rayon",
 ]
@@ -793,6 +794,8 @@ dependencies = [
  "compressed-jpg-core",
  "compressed-jpg-io",
  "compressed-jpg-metric",
+ "jpeg-decoder",
+ "jpeg-encoder",
  "png",
  "rayon",
  "thiserror 2.0.21",

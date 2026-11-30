@@ -61,24 +61,26 @@ fn main() -> ExitCode {
 
 /// Eine Zeile je Datei (bei mehreren gleichzeitig in Abschlussreihenfolge).
 fn print_report(input: &std::path::Path, r: &FileReport, secs: f64) {
-    let details = match (r.quality, r.sampling, r.verdict) {
-        (Some(q), Some(sm), Some(v)) => format!(
+    let mut parts: Vec<String> = Vec::new();
+    match (r.quality, r.sampling, r.verdict) {
+        (Some(q), Some(sm), Some(v)) => parts.push(format!(
             "q {q:.1} (color {:.1}), {sm}, SSIMULACRA2 mean {:.1} / p5 {:.1}",
             r.chroma_quality.unwrap_or(q),
             v.mean,
             v.p5
-        ),
-        _ => String::new(),
-    };
-    let details = match (r.color, r.psnr_y) {
-        (Some(c), Some(db)) => format!(
-            "{details}, ΔE99 {:.2} ({:?}), PSNR-Y {db:.1} dB ({:?})",
+        )),
+        (_, Some("lossless"), _) => parts.push("lossless re-pack".into()),
+        _ => {}
+    }
+    if let (Some(c), Some(db)) = (r.color, r.psnr_y) {
+        parts.push(format!(
+            "ΔE99 {:.2} ({:?}), PSNR-Y {db:.1} dB ({:?})",
             c.p99,
             compressed_jpg_engine::rating::rate_color(c.p99),
             compressed_jpg_engine::rating::rate_psnr(db)
-        ),
-        _ => details,
-    };
+        ));
+    }
+    let details = parts.join(", ");
     match &r.outcome {
         Outcome::Written {
             output,

@@ -38,10 +38,12 @@ fn icc_segments(icc: &[u8]) -> Vec<AppSegment> {
 /// Segmente, die in die Ausgabe kommen.
 fn output_segments(meta: &Metadata, strip: bool) -> Vec<AppSegment> {
     let mut segs: Vec<AppSegment> = if strip {
-        // Nur Farbprofil (und unten die Ausrichtung) behalten.
+        // Nur Farbprofil (und unten die Ausrichtung) behalten – und ein
+        // Adobe-Segment (APP14), falls vorhanden: es legt beim verlustfreien
+        // Neuverpacken fest, wie die Farbkanäle zu deuten sind.
         meta.segments
             .iter()
-            .filter(|s| jpeg_markers::is_icc(s))
+            .filter(|s| jpeg_markers::is_icc(s) || s.marker == 0xEE)
             .cloned()
             .collect()
     } else {

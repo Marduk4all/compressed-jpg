@@ -12,9 +12,9 @@ pub mod rating;
 pub mod search;
 
 /// Eingebaute Profile in Anzeigereihenfolge (Auswahl in GUI und CLI).
-/// `lossless` fehlt hier bewusst, bis M4 das verlustfreie Neuverpacken bringt;
-/// das Profil bleibt über [`profile`] ladbar (Tests, spätere Versionen).
-pub const PROFILES: [&str; 3] = ["best", "standard", "small"];
+/// `lossless` packt JPEG-Eingaben verlustfrei neu (M4a); andere Eingaben
+/// behandelt es wie `best`.
+pub const PROFILES: [&str; 4] = ["lossless", "best", "standard", "small"];
 /// Alle eingebauten Profile, auch die noch nicht angebotenen.
 pub const ALL_PROFILES: [&str; 4] = ["lossless", "best", "standard", "small"];
 /// Vorgabeprofil.
@@ -196,6 +196,70 @@ impl Engine {
         }
     }
 
+    /// Profil `lossless` bei JPEG-Eingaben: dieselben DCT-Koeffizienten und
+    /// Quantisierungstabellen, nur optimal neu entropiekodiert – pixelidentisch.
+    /// Alle APP-Segmente außer MPF bleiben (auch Adobe-APP14).
+    fn run_lossless(
+        &self,
+        input: &Path,
+        loaded: compressed_jpg_io::Loaded,
+        cancel: &CancelToken,
+    ) -> Result<(FileReport, Option<Vec<u8>>), Error> {
+        let cfg = &self.config;
+        let data = std::fs::read(input)?;
+        let coefs = compressed_jpg_codec::coeff::decode(&data)?;
+        if cancel.is_cancelled() {
+            return Err(Error::Cancelled);
+        }
+        let encoded = compressed_jpg_codec::coeff::encode_baseline(&coefs)?;
+        let segments = compressed_jpg_io::jpeg_markers::parse(&data)
+            .map(|p| p.segments)
+            .unwrap_or_default()
+            .into_iter()
+            .filter(|s| !(s.marker == 0xE2 && s.data.starts_with(b"MPF\0")))
+            .collect();
+        let meta = compressed_jpg_core::Metadata {
+            segments,
+            ..loaded.meta.clone()
+        };
+        let bytes = compressed_jpg_io::with_metadata(&encoded, &meta, cfg.strip_metadata)?;
+        let source_quality = loaded.jpeg.as_ref().and_then(|j| {
+            let id = *j.component_tables.first()? as usize;
+            Some(estimate_quality(j.qtables.get(id)?.as_ref()?))
+        });
+        let mut report = FileReport {
+            input: input.to_path_buf(),
+            input_bytes: loaded.input_bytes,
+            outcome: Outcome::AlreadyOptimal,
+            width: loaded.image.width,
+            height: loaded.image.height,
+            quality: source_quality.map(f64::from),
+            chroma_quality: None,
+            sampling: Some("lossless"),
+            verdict: None,
+            color: None,
+            psnr_y: None,
+            source_quality,
+            warnings: loaded.warnings,
+        };
+        if cfg.quality_report {
+            // Kontrolle: pixelidentisch? (ΔE 0, PSNR 99)
+            let back = compressed_jpg_io::load_bytes(&bytes)?.image;
+            report.color = Some(compressed_jpg_metric::color_diff(&loaded.image, &back));
+            report.psnr_y = Some(compressed_jpg_metric::psnr_y(&loaded.image, &back));
+            if back.data != loaded.image.data {
+                return Err(Error::Unsupported(
+                    "lossless re-packing changed pixels – nothing written".into(),
+                ));
+            }
+        }
+        let limit = loaded.input_bytes as f64 * (1.0 - cfg.min_saving_percent / 100.0);
+        if bytes.len() as f64 > limit {
+            return Ok((report, None));
+        }
+        Ok((report, Some(bytes)))
+    }
+
     fn run(
         &self,
         input: &Path,
@@ -207,9 +271,7 @@ impl Engine {
         }
         let loaded = compressed_jpg_io::load(input)?;
         if cfg.lossless && loaded.jpeg.is_some() {
-            return Err(Error::NotImplemented(
-                "lossless re-encoding of JPEGs (milestone M4)",
-            ));
+            return self.run_lossless(input, loaded, cancel);
         }
         let mut img = loaded.image;
         if img.channels == 3 && loaded.jpeg.is_none() && img.is_gray() {
@@ -316,6 +378,48 @@ mod tests {
         let c = profile(DEFAULT_PROFILE).unwrap();
         let text = toml::to_string(&c).unwrap();
         assert_eq!(parse_config(&text).unwrap(), c);
+    }
+
+    /// Profil `lossless`: JPEG rein, pixelidentisch und kleiner raus.
+    #[test]
+    fn lossless_profile_is_pixel_identical() {
+        let dir = std::env::temp_dir().join(format!("cjpg-lossless-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let (w, h) = (200usize, 120usize);
+        let px: Vec<u8> = (0..w * h * 3).map(|i| ((i * 7) % 251) as u8).collect();
+        let img = compressed_jpg_core::Image8::new(w, h, 3, px).unwrap();
+        // „Kamera-JPEG“: hohe Qualität, Standard-Huffman-Tabellen
+        let raw = camera_jpeg(&img);
+        let input = dir.join("kamera.jpg");
+        std::fs::write(&input, &raw).unwrap();
+        let mut cfg = profile("lossless").unwrap();
+        cfg.min_saving_percent = 0.0;
+        let engine = Engine::new(cfg).unwrap();
+        let (rep, bytes) = engine
+            .compress_to_bytes(&input, &CancelToken::new())
+            .unwrap();
+        let bytes = bytes.expect("written");
+        assert!(bytes.len() <= raw.len());
+        let a = compressed_jpg_io::load_bytes(&raw).unwrap().image;
+        let b = compressed_jpg_io::load_bytes(&bytes).unwrap().image;
+        assert_eq!(a.data, b.data);
+        assert_eq!(rep.psnr_y, Some(99.0));
+        std::fs::remove_dir_all(&dir).unwrap();
+    }
+
+    /// JPEG mit unoptimierten Standard-Huffman-Tabellen erzeugen (wie Kameras).
+    fn camera_jpeg(img: &compressed_jpg_core::Image8) -> Vec<u8> {
+        let mut out = Vec::new();
+        let mut e = jpeg_encoder::Encoder::new(&mut out, 95);
+        e.set_sampling_factor(jpeg_encoder::SamplingFactor::F_2_1);
+        e.encode(
+            &img.data,
+            img.width as u16,
+            img.height as u16,
+            jpeg_encoder::ColorType::Rgb,
+        )
+        .unwrap();
+        out
     }
 
     /// Ende-zu-Ende: PNG rein, JPEG gleicher Größe raus, Original unverändert.

@@ -21,4 +21,6 @@ toml.workspace = true
 workspace = true
 
 [dev-dependencies]
+jpeg-encoder.workspace = true
 png.workspace = true
+jpeg-decoder.workspace = true
