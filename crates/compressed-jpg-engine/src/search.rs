@@ -17,8 +17,8 @@ use compressed_jpg_codec::trellis::RateModel;
 use compressed_jpg_codec::{EncodeParams, Sampling, encode, encode_ycbcr, quality_to_scale};
 use compressed_jpg_core::{CancelToken, Config, Error, Image8};
 use compressed_jpg_metric::{
-    ColorDiff, Rect, Verdict, block_de, color_diff, psnr_y, quantile, select_tiles, texture,
-    tile_grid, tile_scores, verdict_with_bonus,
+    ColorDiff, Rect, Verdict, block_de, color_diff, psnr_y, quantile, select_tiles, ssim2, texture,
+    tile_grid, tile_reference, tile_score_with, tile_scores, verdict_with_bonus,
 };
 use rayon::prelude::*;
 
@@ -109,6 +109,8 @@ struct Probe {
     inner: Rect,
     /// Zuschlag für glatte Kacheln (siehe `Thresholds::bonus`).
     bonus: f64,
+    /// Originalseite von SSIMULACRA2, einmal berechnet für alle Suchschritte.
+    reference: Option<ssim2::Reference>,
 }
 
 fn make_probe(img: &Image8, src: &Source, (x, y, w, h): Rect, bonus: f64) -> Probe {
@@ -117,10 +119,13 @@ fn make_probe(img: &Image8, src: &Source, (x, y, w, h): Rect, bonus: f64) -> Pro
     let y0 = y.saturating_sub(MARGIN) / ay * ay;
     let x1 = (x + w + MARGIN).min(img.width);
     let y1 = (y + h + MARGIN).min(img.height);
+    let crop = img.crop(x0, y0, x1 - x0, y1 - y0);
+    let inner = (x - x0, y - y0, w, h);
     Probe {
-        crop: img.crop(x0, y0, x1 - x0, y1 - y0),
+        reference: tile_reference(&crop, inner),
         enc: src.crop(x0, y0, x1 - x0, y1 - y0),
-        inner: (x - x0, y - y0, w, h),
+        crop,
+        inner,
         bonus,
     }
 }
@@ -183,7 +188,7 @@ fn probe(
                 Vec::new()
             };
             Ok((
-                compressed_jpg_metric::tile_score(&p.crop, &dec, p.inner) - p.bonus,
+                tile_score_with(p.reference.as_ref(), &dec, p.inner) - p.bonus,
                 bytes.len(),
                 de,
             ))
@@ -375,7 +380,7 @@ pub fn search(
     let bonus_all: Vec<f64> = all.par_iter().map(|&r| t.bonus(texture(img, r))).collect();
     let picked = select_tiles(img, &all, PROBE_TILES);
     let crops: Vec<Probe> = picked
-        .iter()
+        .par_iter()
         .map(|&r| make_probe(img, &src, r, t.bonus(texture(img, r))))
         .collect();
     // Graubilder haben keine Farbe: ein Verhältnis genügt.

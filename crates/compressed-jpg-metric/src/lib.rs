@@ -10,6 +10,7 @@
 use std::sync::OnceLock;
 
 pub mod color;
+pub mod ssim2;
 pub use color::{ColorDiff, block_de, color_diff, quantile};
 
 use compressed_jpg_core::Image8;
@@ -209,6 +210,26 @@ pub fn tile_score(orig: &Image8, cand: &Image8, r: Rect) -> f64 {
     }
 }
 
+/// Originalseite von SSIMULACRA2 für eine Kachel vorberechnen (für viele
+/// Kandidaten derselben Stelle, siehe [`ssim2`]). `None` bei Kacheln unter 8×8.
+pub fn tile_reference(orig: &Image8, r: Rect) -> Option<ssim2::Reference> {
+    if r.2 < 8 || r.3 < 8 {
+        return None;
+    }
+    ssim2::Reference::new(linear(orig, r)?)
+}
+
+/// Wie [`tile_score`], aber mit vorberechneter Originalseite – gleiche Werte.
+pub fn tile_score_with(reference: Option<&ssim2::Reference>, cand: &Image8, r: Rect) -> f64 {
+    if r.2 < 8 || r.3 < 8 {
+        return 100.0;
+    }
+    match (reference, linear(cand, r)) {
+        (Some(re), Some(b)) => ssim2::score(re, b).unwrap_or(0.0),
+        _ => 0.0,
+    }
+}
+
 /// SSIMULACRA2 je Kachel, in der Reihenfolge von `rects`.
 pub fn tile_scores(orig: &Image8, cand: &Image8, rects: &[Rect]) -> Vec<f64> {
     rects
@@ -260,6 +281,34 @@ pub fn global_score(orig: &Image8, cand: &Image8) -> f64 {
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn cached_reference_is_bit_identical() {
+        // verschiedene Größen, auch ungerade (Randbehandlung beim Verkleinern)
+        for (w, h) in [(256, 256), (77, 53), (8, 8), (300, 140)] {
+            let mk = |seed: u32| {
+                let mut s = seed;
+                let d: Vec<u8> = (0..w * h * 3)
+                    .map(|i| {
+                        s = s.wrapping_mul(1_103_515_245).wrapping_add(12345);
+                        ((i % (w * 3)) as u32 / 3 + (s >> 27)) as u8
+                    })
+                    .collect();
+                Image8::new(w, h, 3, d).unwrap()
+            };
+            let (a, b) = (mk(1), mk(2));
+            let r = (0, 0, w, h);
+            let want = tile_score(&a, &b, r);
+            let re = tile_reference(&a, r);
+            let got = tile_score_with(re.as_ref(), &b, r);
+            assert_eq!(want.to_bits(), got.to_bits(), "{w}x{h}: {want} vs {got}");
+            // gleiche Referenz für mehrere Kandidaten
+            assert_eq!(
+                tile_score(&a, &a, r).to_bits(),
+                tile_score_with(re.as_ref(), &a, r).to_bits()
+            );
+        }
+    }
+
     use super::*;
 
     fn noise(w: usize, h: usize, seed: u32) -> Image8 {
