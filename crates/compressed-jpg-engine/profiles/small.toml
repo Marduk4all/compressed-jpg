@@ -15,7 +15,9 @@
 quality_min = 30
 quality_max = 95
 subsampling = "auto"
-tables = "ms-ssim"
+# Tabellenform: psnr-hvs (mozjpeg) – am Korpus 4–9 % kleiner als ms-ssim bei
+# gleichen Schwellen, besser als jede Form je Bild zu wählen (PLAN.md, „Stand M4e“).
+tables = "psnr-hvs"
 # Trellis-Quantisierung (M4d): Gewicht der Bits gegen den Fehler; am Korpus
 # −2 bis −3,5 % (JPEG-Eingaben), −2,6 % (PNG/TIFF) bei gleichen Schwellen
 # (PLAN.md, „Stand M4d“). 0 = aus.

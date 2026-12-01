@@ -17,7 +17,9 @@ lossless = true
 quality_min = 60
 quality_max = 98
 subsampling = "auto"
-tables = "ms-ssim"
+# Tabellenform: psnr-hvs (mozjpeg) – am Korpus 4–9 % kleiner als ms-ssim bei
+# gleichen Schwellen, besser als jede Form je Bild zu wählen (PLAN.md, „Stand M4e“).
+tables = "psnr-hvs"
 min_saving_percent = 1.0
 progressive = true
 chroma_ratios = [0.5, 0.75, 1.0]

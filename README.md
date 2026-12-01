@@ -18,7 +18,7 @@ Photos straight from the camera are saved at a very high quality – much higher
 Your photos never leave your computer.
 
 <p align="center">
-  <img src="docs/images/comparison-en.png" alt="A camera photo (1.79 MB) and the Compressed JPG result (568 KB) as 1:1 crops of a red barn and a cloudy sky, looking identical; the difference amplified eight times shows only fine gray noise">
+  <img src="docs/images/comparison-en.png" alt="A camera photo (1.79 MB) and the Compressed JPG result (532 KB) as 1:1 crops of a red barn and a cloudy sky, looking identical; the difference amplified eight times shows only fine gray noise">
 </p>
 
 <p align="center">
@@ -39,8 +39,8 @@ Your photos never leave your computer.
 
 | Photos | Original | Compressed JPG (`standard`) | Saving |
 |---|---|---|---|
-| Fictitious sample photo ([docs/sample](docs/sample/sample-photo.jpg)), 6 MP, camera JPEG quality 95 | 1.79 MB | 568 KB | −69 % |
-| 19 real camera JPEGs from several cameras | 155 MB | 59 MB | −62 % (39–77 % per photo) |
+| Fictitious sample photo ([docs/sample](docs/sample/sample-photo.jpg)), 6 MP, camera JPEG quality 95 | 1.79 MB | 532 KB | −71 % |
+| 19 real camera JPEGs from several cameras | 155 MB | 56 MB | −64 % (42–78 % per photo) |
 
 All results hold the thresholds of the `standard` profile; the color difference stays below ΔE 1.2 for 99 % of all 8×8 blocks – well below what the eye notices (about 2.3). Measured with [`compressed-jpg-eval`](#for-developers).
 
@@ -69,9 +69,9 @@ All results hold the thresholds of the `standard` profile; the color difference 
 | Profile | Sample photo | Use |
 |---|---|---|
 | `lossless` | 1.68 MB (−6 %) | pixel-identical, repacks JPEGs only |
-| `best` | 1007 KB (−45 %) | invisible even at 200 % zoom |
-| `standard` (default) | 568 KB (−69 %) | indistinguishable at 100 % |
-| `small` | 378 KB (−79 %) | differences only side by side |
+| `best` | 1009 KB (−45 %) | invisible even at 200 % zoom |
+| `standard` (default) | 532 KB (−71 %) | indistinguishable at 100 % |
+| `small` | 346 KB (−81 %) | differences only side by side |
 
 Every threshold can be adjusted in the app under *Fine tuning*, or on the command line with `dump-config` and `-c`.
 

@@ -19,6 +19,7 @@ Gesamtplan und Meilensteine: `PLAN.md` (verbindlich; Abweichungen dort nachtrage
 - **Pixelmaße nie ändern**, nie drehen (Orientierungs-Tag bleibt), ICC-Profil immer übernehmen. Tests erzwingen das.
 - Qualität wird **je Bild gesucht**: mehrfach kodieren, Wahrnehmungsmaß (SSIMULACRA2 je Kachel, Mittel + 5-%-Perzentil) gegen das dekodierte Original, kleinster Kandidat über der Schwelle gewinnt. Glatte Kacheln müssen um `smooth_bonus` besser sein (Maskierung; kalibriert gegen die Referenz, PLAN.md „Stand M2“). Schwellen nur mit `compressed-jpg-eval`-Lauf und Sichtprüfung ändern.
 - **Farbe eigens prüfen:** SSIMULACRA2 gewichtet Farbe schwach. Farb-Wächter `color_p99` (ΔE 2000) und getrennte Chroma-Skalierung (`chroma_ratios`, nie > 1) gehören zusammen; bei JPEG-Eingaben gleicher Unterabtastung werden die Farbebenen zurückgewonnen (`codec::chroma`).
+- **Tabellenform `psnr-hvs`** in allen Profilen (M4e): am Korpus 4–9 % kleiner als `ms-ssim`; Wahl der Form oder Neigung je Bild lohnt nicht (PLAN.md „Stand M4e“).
 - **Trellis** (`trellis` in `Config`, λ 0,1): Fehlermaß `(x − l·q)·q̄/q²` – das übliche Maß in Quantisierungsstufen bringt gegen SSIMULACRA2 nichts (PLAN.md „Stand M4d“). Rate-Modell immer aus dem ganzen Bild, sonst entscheiden Probekacheln anders als die Vollkodierung.
 - Ausgabe nie größer als das Original; unter `min_saving_percent` → „bereits optimal“, keine Datei.
 - Bei JPEG-Eingabe nie oberhalb der geschätzten Original-Qualität suchen.

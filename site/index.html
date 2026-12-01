@@ -135,19 +135,19 @@
 
   <section id="difference" aria-labelledby="h-diff">
     <h2 id="h-diff">Same picture. A third of the size.</h2>
-    <p class="intro">A photo as it comes out of the camera (6 megapixels, JPEG quality 95, 1.79 MB), shrunk with the <code>standard</code> profile to 568 KB. Crops at 1:1 – and the difference between them, amplified eight times.</p>
+    <p class="intro">A photo as it comes out of the camera (6 megapixels, JPEG quality 95, 1.79 MB), shrunk with the <code>standard</code> profile to 532 KB. Crops at 1:1 – and the difference between them, amplified eight times.</p>
     <figure class="comparison-shot">
       <img src="images/comparison-en.png" width="1472" height="1086" loading="lazy"
            alt="Three columns at 1:1: the original crop of a red barn and a cloudy sky, the same crops after Compressed JPG looking identical, and the difference amplified eight times showing only fine gray noise">
     </figure>
     <div class="stats">
-      <div class="stat"><strong>−69 %</strong><span>for the sample photo (1.79 MB → 568 KB)</span></div>
-      <div class="stat"><strong>−62 %</strong><span>on 19 real camera JPEGs together: 155 MB → 59 MB</span></div>
+      <div class="stat"><strong>−71 %</strong><span>for the sample photo (1.79 MB → 532 KB)</span></div>
+      <div class="stat"><strong>−64 %</strong><span>on 19 real camera JPEGs together: 155 MB → 56 MB</span></div>
       <div class="stat"><strong>0.6</strong><span>color difference (ΔE 2000, 99th percentile) – below what the eye notices (about 2.3)</span></div>
     </div>
     <ul class="downloads" aria-label="Try it yourself">
       <li><a href="sample/sample-photo.jpg">Sample photo (JPEG, 1.79 MB)</a></li>
-      <li><a href="sample/sample-photo_c.jpg">Compressed JPG result (568 KB)</a></li>
+      <li><a href="sample/sample-photo_c.jpg">Compressed JPG result (532 KB)</a></li>
     </ul>
     <p class="note">The sample is a generated, fictitious photo. How much a photo shrinks depends on the photo and the camera: JPEGs straight from the camera usually lose 40–75 %, already optimized images less – and if nothing can be gained, nothing is written.</p>
   </section>
@@ -224,9 +224,9 @@
       <thead><tr><th scope="col">Profile</th><th scope="col">Sample photo</th><th scope="col">Use</th></tr></thead>
       <tbody>
         <tr><td><code>lossless</code></td><td>1.68 MB (−6 %)</td><td>pixel-identical, repacks JPEGs only</td></tr>
-        <tr><td><code>best</code></td><td>1007 KB (−45 %)</td><td>invisible even at 200 % zoom</td></tr>
-        <tr><td><code>standard</code> (default)</td><td>568 KB (−69 %)</td><td>indistinguishable at 100 %</td></tr>
-        <tr><td><code>small</code></td><td>378 KB (−79 %)</td><td>differences only side by side</td></tr>
+        <tr><td><code>best</code></td><td>1009 KB (−45 %)</td><td>invisible even at 200 % zoom</td></tr>
+        <tr><td><code>standard</code> (default)</td><td>532 KB (−71 %)</td><td>indistinguishable at 100 %</td></tr>
+        <tr><td><code>small</code></td><td>346 KB (−81 %)</td><td>differences only side by side</td></tr>
       </tbody>
     </table>
     <p class="note">Every threshold can be changed under <em>Fine tuning</em> and is saved; on the command line with <code>dump-config</code> and <code>-c</code>.</p>
