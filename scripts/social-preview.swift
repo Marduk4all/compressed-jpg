@@ -1,9 +1,9 @@
 // Erzeugt das Vorschaubild für geteilte Links (GitHub „Social preview“, 1280×640).
-// Aufbau wie bei Compressed PDF; Farben, Texte und Bild werden in Phase 2 angepasst.
+// Aufbau wie bei Compressed PDF.
 //
 // Aufruf (nur macOS):  swift scripts/social-preview.swift [Ziel.png]
 //   Default: docs/images/social-preview.png
-// Nutzt assets/icon.png und den Textausschnitt aus docs/images/comparison/.
+// Nutzt assets/icon.png und die Ausschnitte aus docs/images/comparison/ (siehe comparison-image.swift).
 
 import AppKit
 
@@ -29,15 +29,20 @@ if let icon = NSImage(contentsOf: root.appendingPathComponent("assets/icon.png")
     icon.draw(in: NSRect(x: 64, y: H - 64 - 150, width: 150, height: 150))
 }
 text("Compressed JPG", 232, CGFloat(H) - 145, 50, .white, .heavy)
-text("Smart MRC compression", 236, CGFloat(H) - 190, 30, rgb(255, 225, 205), .semibold)
-text("Scanned documents 10–50× smaller.\nText stays sharp, colors and photos stay.\nFree, open source, offline.", 64, 90, 30, rgb(255, 255, 255, 0.95), .medium)
-// Ausschnitte: Standard (oben) gegen Compressed JPG (unten)
+text("Smart perceptual JPEG optimization", 236, CGFloat(H) - 190, 30, rgb(255, 225, 205), .semibold)
+text("Photos often 50–75 % smaller.\nNo visible difference, same pixel size.\nFree, open source, offline.", 64, 90, 30, rgb(255, 255, 255, 0.95), .medium)
+// Ausschnitte: Original (oben) gegen Compressed JPG (unten), mit Größen
 let cmp = root.appendingPathComponent("docs/images/comparison")
-for (i, (name, label)) in [("text-standard", "Standard JPEG · same size"), ("text-compressed", "Compressed JPG")].enumerated() {
+func mb(_ name: String) -> String {
+    let a = try? FileManager.default.attributesOfItem(atPath: root.appendingPathComponent("docs/sample/\(name)").path)
+    let b = (a?[.size] as? NSNumber)?.doubleValue ?? 0
+    return b >= 1_048_576 ? String(format: "%.2f MB", b / 1_048_576) : String(format: "%.0f KB", b / 1024)
+}
+for (i, (name, label)) in [("barn-original", "Original · \(mb("sample-photo.jpg"))"), ("barn-compressed", "Compressed JPG · \(mb("sample-photo_c.jpg"))")].enumerated() {
     guard let img = NSImage(contentsOf: cmp.appendingPathComponent("\(name).png")) else { continue }
-    let r = NSRect(x: 712, y: 300 - i * 262, width: 520, height: 184)
+    let r = NSRect(x: 790, y: 300 - i * 262, width: 440, height: 184)
     rgb(255, 255, 255, 0.15).setFill(); NSBezierPath(roundedRect: r.insetBy(dx: -8, dy: -8), xRadius: 12, yRadius: 12).fill()
-    img.draw(in: r, from: NSRect(x: 0, y: 40, width: 640, height: 225), operation: .sourceOver, fraction: 1)
+    img.draw(in: r, from: NSRect(x: 0, y: 40, width: 440, height: 184), operation: .sourceOver, fraction: 1)
     text(label, r.minX, r.maxY + 12, 22, .white, .semibold)
 }
 NSGraphicsContext.restoreGraphicsState()

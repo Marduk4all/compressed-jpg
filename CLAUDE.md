@@ -12,8 +12,8 @@ Gesamtplan und Meilensteine: `PLAN.md` (verbindlich; Abweichungen dort nachtrage
 - Palette: wie Compressed PDF – ACCENT `#B71C2C` (Karmin), ACCENT2 `#E85D3A` (Zinnober); `theme.rs` unverändert übernommen – eingetragen in FRAMEWORK.md §7
 - Icon: Entwurf Q6 (dunkle Hydraulikpresse fährt auf den Schriftzug „JPG“ herunter, kräftige Bewegungslinien, Schrift in normalen Proportionen), `swift scripts/make-icon.swift --assets Q6`
 - Ausgabe: Unterordner `Compressed JPG` im Ordner des Originals, Datei `<Name>_c.jpg` (`_c-2.jpg` …, nie überschreiben); Ordner `Compressed JPG` werden beim Einlesen übersprungen. Ablegen ins Fenster, aufs Programm-Icon und „Bilder laden …“ starten sofort.
-- Repo (öffentlich): https://github.com/Marduk4all/compressed-jpg · Website (erst Phase 2): https://marduk4all.github.io/compressed-jpg/
-- **Phase: 1 – Entwicklung.** Website und ausführliche Doku erst nach ausdrücklicher Freigabe (FRAMEWORK.md §10). Nach Freigabe hier auf „Phase 2 – veröffentlicht“ ändern.
+- Repo (öffentlich): https://github.com/Marduk4all/compressed-jpg · Website: https://marduk4all.github.io/compressed-jpg/
+- **Phase: 2 – veröffentlicht** (Freigabe durch den Inhaber 2026-12-01): Website `site/` + `pages.yml`, README/GUIDE/ANLEITUNG vollständig. Auf Website und in der Nutzer-Doku keine Vergleiche mit oder Nennungen von JPEGmini (Wunsch des Inhabers).
 
 ## Fachliche Grundsätze
 - **Pixelmaße nie ändern**, nie drehen (Orientierungs-Tag bleibt), ICC-Profil immer übernehmen. Tests erzwingen das.
@@ -37,14 +37,13 @@ Gesamtplan und Meilensteine: `PLAN.md` (verbindlich; Abweichungen dort nachtrage
 ## Abweichungen vom Framework
 - **Ausgabeort/-name:** Das Framework sieht `<Name>-<partizip>.<ext>` neben dem Original vor; auf Wunsch des Inhabers (2026-11-30) landen die Ergebnisse gesammelt im Unterordner `Compressed JPG` als `<Name>_c.jpg` – Originale und Ergebnisse bleiben so getrennt.
 - **Palette:** Das Framework verlangt für eine neue Produktfamilie eine neue Farbe; auf ausdrücklichen Wunsch des Inhabers (2026-11-30) nutzt Compressed JPG dieselbe rote Palette wie Compressed PDF (gleiche „Compressed“-Familie, Icon unterscheidet sich durch den Schriftzug „JPG“).
-- `homepage` ist in Phase 1 nicht gesetzt: identisch mit `repository` löst Cargos Warnung `redundant_homepage` aus. In Phase 2 in `[workspace.package]` und den Crates ergänzen.
 - Einziges `unsafe`: `crates/compressed-jpg-gui/src/open_files.rs`, Modul `macos` (Apple-Event „Dokumente öffnen“ für Dateien auf dem Programm-Icon; aus Compressed PDF). Lints der GUI-Crate daher `unsafe_code = "deny"` statt `forbid`.
 
 ## Befehle (zusätzlich zu den Pflicht-Befehlen aus FRAMEWORK.md §3)
 - CLI: `cargo run --release -p compressed-jpg-cli -- compress <dateien|ordner> [-p standard] [--strip-metadata]` · `… -- dump-config standard`
 - GUI: `cargo run --release -p compressed-jpg-gui` · macOS-Programm: `scripts/macos-app.sh`
-- Screenshots: `cargo run --release -p compressed-jpg-gui --example screenshots -- docs/images` (Phase 1: nach `out/screens`); Vergleichsfenster mit echten Dateien: `CJPG_COMPARE=original,ergebnis` voranstellen (nur Sichtprüfung, private Fotos nie nach docs/images)
-- Icon: `swift scripts/make-icon.swift` (Entwürfe nach `out/icons`) · `swift scripts/make-icon.swift --assets Q6` · Social Preview: `swift scripts/social-preview.swift` (Phase 2)
+- Screenshots: `cargo run --release -p compressed-jpg-gui --example screenshots -- docs/images`; Vergleichsfenster mit echten Dateien: `CJPG_COMPARE=original,ergebnis` voranstellen (nur Sichtprüfung, private Fotos nie nach docs/images)
+- Icon: `swift scripts/make-icon.swift` (Entwürfe nach `out/icons`) · `swift scripts/make-icon.swift --assets Q6` · Social Preview: `swift scripts/social-preview.swift` · Beispielfoto und Vergleichsbild: `--example sample_photo` (Aufruf in `scripts/comparison-image.swift`), dann `swift scripts/comparison-image.swift`
 - Lizenzen: `scripts/licenses.sh`
 - Bewertung: `cargo run --release -p compressed-jpg-eval -- run corpus/private -p standard -o results/x [--matched] [--tiles] [--save-images]` · `… -- ab results/a results/b` (Ergebnisse in `/results/`, ignoriert)
 - Einzelvergleich: `cargo run --release -p compressed-jpg-engine --example crops|diff|matched|probe|color -- …`
@@ -53,7 +52,7 @@ Gesamtplan und Meilensteine: `PLAN.md` (verbindlich; Abweichungen dort nachtrage
 - Vergleichsbilder (Original + JPEGmini-Ergebnis) nur in `corpus/private/` (ignoriert): `<name>.<ext>` und `<name>.jpegmini.jpg`. Derzeit Symlinks auf `/Volumes/2TB extern/Claude Projekte/temp/Bilder/{Original,jpgMINI}/` (22 Fotos, 18 mit JPEGmini-Fassung; wo JPEGmini nichts geändert hat, gibt es keinen Link).
 - Bekannt: `zune-jpeg` 0.5.15 dekodiert 4:2:0-Ausgaben von `jpeg-encoder` falsch – für JPEG nur `jpeg-decoder` verwenden.
 - **Plattformgleichheit:** `jpeg-decoder` immer mit Feature `platform_independent` – sonst nutzt es auf x86 SSSE3 für IDCT/Farbumrechnung und liefert andere Pixel als auf ARM (gemessen: JPEG-Eingang auf Intel ≠ Apple Silicon). Die CI vergleicht ein synthetisches Testbild (`--example testbild`) auf Linux, Windows, macOS arm64 und x86_64 bytegenau (Job `plattformvergleich`).
-- Unit-Tests nur mit synthetischen Bildern. Öffentliche Beispiele nur fiktiv in `docs/sample/` (Phase 2).
+- Unit-Tests nur mit synthetischen Bildern. Öffentliche Beispiele nur fiktiv in `docs/sample/` (erzeugtes Foto `sample-photo.jpg` + Ergebnis `sample-photo_c.jpg`; nach Änderungen an der Engine neu erzeugen, Zahlen auf Website/README nachziehen).
 
 ## Verwandte Projekte
 - Leveled Audio – `/Volumes/2TB extern/Claude Projekte/2026 Test`

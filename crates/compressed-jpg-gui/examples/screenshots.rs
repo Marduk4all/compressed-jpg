@@ -60,7 +60,7 @@ fn main() {
     for (lang, tag) in [(Lang::De, "de"), (Lang::En, "en")] {
         for with_results in [false, true] {
             let mut h = Harness::builder()
-                .with_size([680.0, if with_results { 800.0 } else { 600.0 }])
+                .with_size([680.0, if with_results { 748.0 } else { 600.0 }])
                 .with_pixels_per_point(2.0)
                 .wgpu()
                 .with_accessibility_check(false)
@@ -161,21 +161,19 @@ fn demo_entries() -> Vec<Entry> {
             )),
         ),
         e(
-            "scan-red-stamp.png",
+            "drone-shot.png",
             Status::Done(rep(
-                "scan-red-stamp.png",
-                4_100_000,
-                Some(610_000),
-                70.0,
-                2.9,
-                31.0,
+                "drone-shot.png",
+                24_300_000,
+                Some(3_150_000),
+                86.0,
+                0.72,
+                41.2,
             )),
         ),
         e(
             "already-small.jpg",
             Status::Done(rep("already-small.jpg", 1_200_000, None, 98.0, 0.3, 45.0)),
         ),
-        e("beach.jpg", Status::Running),
-        e("mountains.tif", Status::Waiting),
     ]
 }

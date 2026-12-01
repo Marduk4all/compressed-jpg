@@ -10,8 +10,7 @@ edition = "2024"
 license = "MIT OR Apache-2.0"
 authors = ["The Compressed JPG authors"]
 repository = "https://github.com/Marduk4all/compressed-jpg"
-# homepage: in Phase 1 identisch mit `repository` – Cargo warnt dann (redundant_homepage).
-# Nach Freigabe (Phase 2): homepage = "https://marduk4all.github.io/compressed-jpg/" und in den Crates homepage.workspace = true.
+homepage = "https://marduk4all.github.io/compressed-jpg/"
 keywords = ["jpeg", "image-compression", "photo", "optimizer", "perceptual"]
 categories = ["multimedia::images", "command-line-utilities"]
 

@@ -25,7 +25,7 @@ pub const WINDOW_TITLE: &str = "Compressed JPG – Smart Perceptual JPEG Optimiz
 /// Programmversion (aus `[workspace.package] version`), in Kopfzeile und Fenstertitel.
 pub const VERSION: &str = env!("CARGO_PKG_VERSION");
 /// Projekt-Website – in Phase 1 das Repository (FRAMEWORK.md §10).
-pub const WEBSITE: &str = "https://github.com/Marduk4all/compressed-jpg/";
+pub const WEBSITE: &str = "https://marduk4all.github.io/compressed-jpg/";
 
 pub enum Status {
     Waiting,
