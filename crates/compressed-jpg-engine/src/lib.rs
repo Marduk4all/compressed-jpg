@@ -270,7 +270,21 @@ impl Engine {
         if cancel.is_cancelled() {
             return Err(Error::Cancelled);
         }
-        let loaded = compressed_jpg_io::load(input)?;
+        // Pixel und – bei JPEG – die Koeffizienten (M4c) gleichzeitig lesen
+        let (loaded, raw_coefs) = rayon::join(
+            || compressed_jpg_io::load(input),
+            || {
+                if cfg.lossless {
+                    return None;
+                }
+                let d = std::fs::read(input).ok()?;
+                if d.get(0..2) != Some(&[0xFF, 0xD8]) {
+                    return None;
+                }
+                compressed_jpg_codec::coeff::decode(&d).ok()
+            },
+        );
+        let loaded = loaded?;
         if cfg.lossless && loaded.jpeg.is_some() {
             return self.run_lossless(input, loaded, cancel);
         }
@@ -300,15 +314,11 @@ impl Engine {
 
         // JPEG-Eingabe: Koeffizienten für die Neuquantisierung (M4c). Nicht bei
         // Adobe-JPEGs (APP14: RGB/CMYK-Kennung, auf diesem Weg verworfen).
-        let coefs =
-            if loaded.jpeg.is_some() && !loaded.meta.segments.iter().any(|s| s.marker == 0xEE) {
-                std::fs::read(input)
-                    .ok()
-                    .and_then(|d| compressed_jpg_codec::coeff::decode(&d).ok())
-                    .filter(|c| c.components.len() == img.channels)
-            } else {
-                None
-            };
+        let coefs = raw_coefs.filter(|c| {
+            loaded.jpeg.is_some()
+                && !loaded.meta.segments.iter().any(|s| s.marker == 0xEE)
+                && c.components.len() == img.channels
+        });
         // Kleinster Kandidat, der das Ziel hält; sonst der beste verfügbare.
         let mut best: Option<search::Candidate> = None;
         for s in samplings(cfg, img.channels == 1, loaded.jpeg.as_ref()) {
@@ -343,10 +353,13 @@ impl Engine {
         }
         // Dieselben Koeffizienten optimal neu entropiekodieren (M4b):
         // pixelidentisch, nur kleiner; im Zweifel bleibt die Encoder-Ausgabe.
-        let encoded = compressed_jpg_codec::coeff::decode(&best.bytes)
-            .and_then(|c| repack(&c, cfg.progressive))
-            .ok()
-            .filter(|r| r.len() < best.bytes.len());
+        let encoded = match &best.coefs {
+            Some(c) => repack(c, cfg.progressive),
+            None => compressed_jpg_codec::coeff::decode(&best.bytes)
+                .and_then(|c| repack(&c, cfg.progressive)),
+        }
+        .ok()
+        .filter(|r| r.len() < best.bytes.len());
         let encoded = encoded.as_deref().unwrap_or(&best.bytes);
         let bytes = compressed_jpg_io::with_metadata(encoded, &loaded.meta, cfg.strip_metadata)?;
         report.quality = Some(scale_to_quality(best.scale_milli));
@@ -375,11 +388,14 @@ fn repack(
     coefs: &compressed_jpg_codec::coeff::CoefImage,
     progressive: bool,
 ) -> Result<Vec<u8>, Error> {
-    let base = compressed_jpg_codec::coeff::encode_baseline(coefs)?;
     if !progressive {
-        return Ok(base);
+        return compressed_jpg_codec::coeff::encode_baseline(coefs);
     }
-    let prog = compressed_jpg_codec::coeff::encode_progressive(coefs)?;
+    let (base, prog) = rayon::join(
+        || compressed_jpg_codec::coeff::encode_baseline(coefs),
+        || compressed_jpg_codec::coeff::encode_progressive(coefs),
+    );
+    let (base, prog) = (base?, prog?);
     Ok(if prog.len() < base.len() { prog } else { base })
 }
 

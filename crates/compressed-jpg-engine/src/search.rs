@@ -56,16 +56,28 @@ impl Source {
     /// `rate`: Bitkosten-Modell des ganzen Bildes ([`Source::rate`]); ohne
     /// Modell wird gewöhnlich gerundet.
     fn encode(&self, p: &EncodeParams, rate: Option<&Rate>) -> Result<Vec<u8>, Error> {
+        Ok(self.encode_keep(p, rate)?.0)
+    }
+    /// Wie [`Source::encode`], liefert beim Koeffizienten-Weg zusätzlich die
+    /// quantisierten Koeffizienten (spart später das erneute Dekodieren).
+    fn encode_keep(
+        &self,
+        p: &EncodeParams,
+        rate: Option<&Rate>,
+    ) -> Result<(Vec<u8>, Option<CoefImage>), Error> {
         match self {
-            Source::Pixels(i) => encode_src(i, p),
-            Source::Coefs(c) => encode_baseline(&requantize(
-                c,
-                p.tables,
-                p.scale_milli,
-                p.chroma_scale_milli,
-                rate.map_or(0.0, |r| r.lambda),
-                rate.map(|r| &r.model),
-            )?),
+            Source::Pixels(i) => Ok((encode_src(i, p)?, None)),
+            Source::Coefs(c) => {
+                let q = requantize(
+                    c,
+                    p.tables,
+                    p.scale_milli,
+                    p.chroma_scale_milli,
+                    rate.map_or(0.0, |r| r.lambda),
+                    rate.map(|r| &r.model),
+                )?;
+                Ok((encode_baseline(&q)?, Some(q)))
+            }
         }
     }
     /// Bitkosten-Modell für die Trellis-Quantisierung bei diesen Tabellen,
@@ -117,6 +129,8 @@ fn make_probe(img: &Image8, src: &Source, (x, y, w, h): Rect, bonus: f64) -> Pro
 #[derive(Debug, Clone)]
 pub struct Candidate {
     pub bytes: Vec<u8>,
+    /// Koeffizienten von `bytes` (nur beim Koeffizienten-Weg).
+    pub coefs: Option<CoefImage>,
     pub scale_milli: u32,
     pub chroma_scale_milli: u32,
     pub sampling: Sampling,
@@ -421,7 +435,7 @@ pub fn search(
             ..params(scale, ratio)
         };
         let rate = src.rate(&p, cfg.trellis)?;
-        let bytes = src.encode(&p, rate.as_ref())?;
+        let (bytes, coefs) = src.encode_keep(&p, rate.as_ref())?;
         let dec = decode(&bytes)?;
         // Wahrnehmungsmaß, Farbabweichung und PSNR gleichzeitig
         let (scores, (color, psnr)) = rayon::join(
@@ -439,6 +453,7 @@ pub fn search(
         let (raw, adjusted) = verdict_with_bonus(&scores, &bonus_all);
         Ok(Candidate {
             bytes,
+            coefs,
             scale_milli: scale,
             chroma_scale_milli: p.chroma_scale_milli,
             sampling,

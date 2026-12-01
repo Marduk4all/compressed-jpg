@@ -35,32 +35,22 @@ impl RateModel {
     /// (lange) Codelänge bekommen.
     pub fn from_blocks(blocks: impl Iterator<Item = (usize, [i16; 64])>) -> RateModel {
         let mut freq = [[0u32; 256]; 2];
+        for (class, blk) in blocks {
+            count_block(&mut freq, class, &blk);
+        }
+        RateModel::from_freq(freq)
+    }
+
+    /// Aus gezählten Symbolen ([`count_block`]); jedes gültige Symbol zählt
+    /// zusätzlich einmal (siehe [`RateModel::from_blocks`]).
+    pub fn from_freq(mut freq: [[u32; 256]; 2]) -> RateModel {
         for f in freq.iter_mut() {
-            f[0x00] = 1;
-            f[0xF0] = 1;
+            f[0x00] += 1;
+            f[0xF0] += 1;
             for run in 0..16 {
                 for size in 1..=10 {
-                    f[(run << 4) | size] = 1;
+                    f[(run << 4) | size] += 1;
                 }
-            }
-        }
-        for (class, blk) in blocks {
-            let f = &mut freq[class.min(1)];
-            let mut run = 0usize;
-            for &c in &blk[1..64] {
-                if c == 0 {
-                    run += 1;
-                    continue;
-                }
-                while run >= 16 {
-                    f[0xF0] += 1;
-                    run -= 16;
-                }
-                f[(run << 4) | category(c as i32) as usize] += 1;
-                run = 0;
-            }
-            if run > 0 {
-                f[0x00] += 1;
             }
         }
         let len = freq.map(|f| {
@@ -69,6 +59,27 @@ impl RateModel {
             std::array::from_fn(|s| codes[s].0 as f32)
         });
         RateModel { len }
+    }
+}
+
+/// AC-Symbole eines gerundeten Blocks (Zickzack) in `freq[class]` zählen.
+pub fn count_block(freq: &mut [[u32; 256]; 2], class: usize, blk: &[i16; 64]) {
+    let f = &mut freq[class.min(1)];
+    let mut run = 0usize;
+    for &c in &blk[1..64] {
+        if c == 0 {
+            run += 1;
+            continue;
+        }
+        while run >= 16 {
+            f[0xF0] += 1;
+            run -= 16;
+        }
+        f[(run << 4) | category(c as i32) as usize] += 1;
+        run = 0;
+    }
+    if run > 0 {
+        f[0x00] += 1;
     }
 }
 

@@ -13,6 +13,7 @@
 //! (jpeg-decoder und zune-jpeg dekodieren nur bis zu Pixeln).
 
 use compressed_jpg_core::Error;
+use rayon::prelude::*;
 
 fn bad(msg: &str) -> Error {
     Error::Unsupported(format!("JPEG coefficients: {msg}"))
@@ -896,24 +897,52 @@ pub fn encode_baseline(img: &CoefImage) -> Result<Vec<u8>, Error> {
     let ntab = if nc > 1 { 2 } else { 1 };
     // Reihenfolge wie beim Dekodieren eines verschachtelten Scans
     let order = interleaved_order(img);
-    // 1. Durchgang: Häufigkeiten
-    let mut dc_freq = [[0u32; 256]; 2];
-    let mut ac_freq = [[0u32; 256]; 2];
+    // 1. Durchgang: Häufigkeiten, in Abschnitten parallel. Der DC-Vorhersagewert
+    // am Anfang jedes Abschnitts ist einfach der DC des vorigen Blocks derselben
+    // Komponente; Summen ganzer Zahlen – Ergebnis unabhängig von der Aufteilung.
+    const CHUNK: usize = 4096;
+    let mut starts = Vec::with_capacity(order.len() / CHUNK + 1);
     let mut pred = vec![0i32; nc];
-    for &(ci, bi) in &order {
-        let t = table_of(ci);
-        block_symbols(
-            &img.components[ci].blocks[bi],
-            &mut pred[ci],
-            |dc, sym, _, _| {
-                if dc {
-                    dc_freq[t][sym as usize] += 1;
-                } else {
-                    ac_freq[t][sym as usize] += 1;
+    for (k, &(ci, bi)) in order.iter().enumerate() {
+        if k % CHUNK == 0 {
+            starts.push(pred.clone());
+        }
+        pred[ci] = img.components[ci].blocks[bi][0] as i32;
+    }
+    let (dc_freq, ac_freq) = order
+        .par_chunks(CHUNK)
+        .zip(starts)
+        .map(|(chunk, mut pred)| {
+            let mut dc = [[0u32; 256]; 2];
+            let mut ac = [[0u32; 256]; 2];
+            for &(ci, bi) in chunk {
+                let t = table_of(ci);
+                block_symbols(
+                    &img.components[ci].blocks[bi],
+                    &mut pred[ci],
+                    |is_dc, sym, _, _| {
+                        if is_dc {
+                            dc[t][sym as usize] += 1;
+                        } else {
+                            ac[t][sym as usize] += 1;
+                        }
+                    },
+                );
+            }
+            (dc, ac)
+        })
+        .reduce(
+            || ([[0u32; 256]; 2], [[0u32; 256]; 2]),
+            |(mut a, mut b), (c, d)| {
+                for t in 0..2 {
+                    for k in 0..256 {
+                        a[t][k] += c[t][k];
+                        b[t][k] += d[t][k];
+                    }
                 }
+                (a, b)
             },
         );
-    }
     let dc_tabs: Vec<([u8; 16], Vec<u8>)> = (0..ntab).map(|t| optimal_table(&dc_freq[t])).collect();
     let ac_tabs: Vec<([u8; 16], Vec<u8>)> = (0..ntab).map(|t| optimal_table(&ac_freq[t])).collect();
     let any_wide = has_wide_tables(img);
@@ -1175,55 +1204,67 @@ pub fn encode_progressive(img: &CoefImage) -> Result<Vec<u8>, Error> {
         return encode_baseline(img);
     }
     let mut out = header(img, 0xC2)?;
-    for scan in scan_script(nc) {
-        let class = u8::from(scan.ss > 0);
-        let huffman = !(scan.ss == 0 && scan.ah > 0);
-        let mut codes: [Option<[(u8, u16); 256]>; 2] = [None, None];
-        if huffman {
-            let mut freq = [[0u32; 256]; 2];
-            let mut used = [false; 2];
-            scan_events(img, &scan, |e| {
-                if let Ev::Sym(t, s) = e {
-                    freq[t][s as usize] += 1;
-                    used[t] = true;
-                }
-            });
-            let mut dht = Vec::new();
-            for t in 0..2 {
-                if used[t] {
-                    let (counts, vals) = optimal_table(&freq[t]);
-                    dht.push((class << 4) | t as u8);
-                    dht.extend_from_slice(&counts);
-                    dht.extend_from_slice(&vals);
-                    codes[t] = Some(codes_of(&counts, &vals));
-                }
-            }
-            if !dht.is_empty() {
-                segment(&mut out, 0xC4, &dht);
-            }
-        }
-        let mut sos = vec![scan.comps.len() as u8];
-        for &ci in scan.comps {
-            let t = u8::from(ci > 0);
-            sos.extend_from_slice(&[img.components[ci].id, (t << 4) | t]);
-        }
-        sos.extend_from_slice(&[scan.ss, scan.se, (scan.ah << 4) | scan.al]);
-        segment(&mut out, 0xDA, &sos);
-        let mut bw = BitWriter { out, acc: 0, n: 0 };
-        scan_events(img, &scan, |e| match e {
-            Ev::Sym(t, s) => {
-                if let Some(c) = &codes[t] {
-                    let (l, code) = c[s as usize];
-                    bw.put(code as u32, l as u32);
-                }
-            }
-            Ev::Bits(v, n) => bw.put(v, n),
-        });
-        bw.flush();
-        out = bw.out;
+    // Die Scans sind voneinander unabhängig (eigene Tabellen, eigener
+    // Bitstrom): parallel erzeugen, in fester Reihenfolge anhängen.
+    let parts: Vec<Vec<u8>> = scan_script(nc)
+        .par_iter()
+        .map(|scan| progressive_scan(img, scan))
+        .collect();
+    for p in parts {
+        out.extend_from_slice(&p);
     }
     out.extend_from_slice(&[0xFF, 0xD9]);
     Ok(out)
+}
+
+/// Ein Scan der progressiven Kodierung: DHT (falls nötig), SOS und Daten.
+fn progressive_scan(img: &CoefImage, scan: &Scan) -> Vec<u8> {
+    let mut out = Vec::new();
+    let class = u8::from(scan.ss > 0);
+    let huffman = !(scan.ss == 0 && scan.ah > 0);
+    let mut codes: [Option<[(u8, u16); 256]>; 2] = [None, None];
+    if huffman {
+        let mut freq = [[0u32; 256]; 2];
+        let mut used = [false; 2];
+        scan_events(img, scan, |e| {
+            if let Ev::Sym(t, s) = e {
+                freq[t][s as usize] += 1;
+                used[t] = true;
+            }
+        });
+        let mut dht = Vec::new();
+        for t in 0..2 {
+            if used[t] {
+                let (counts, vals) = optimal_table(&freq[t]);
+                dht.push((class << 4) | t as u8);
+                dht.extend_from_slice(&counts);
+                dht.extend_from_slice(&vals);
+                codes[t] = Some(codes_of(&counts, &vals));
+            }
+        }
+        if !dht.is_empty() {
+            segment(&mut out, 0xC4, &dht);
+        }
+    }
+    let mut sos = vec![scan.comps.len() as u8];
+    for &ci in scan.comps {
+        let t = u8::from(ci > 0);
+        sos.extend_from_slice(&[img.components[ci].id, (t << 4) | t]);
+    }
+    sos.extend_from_slice(&[scan.ss, scan.se, (scan.ah << 4) | scan.al]);
+    segment(&mut out, 0xDA, &sos);
+    let mut bw = BitWriter { out, acc: 0, n: 0 };
+    scan_events(img, scan, |e| match e {
+        Ev::Sym(t, s) => {
+            if let Some(c) = &codes[t] {
+                let (l, code) = c[s as usize];
+                bw.put(code as u32, l as u32);
+            }
+        }
+        Ev::Bits(v, n) => bw.put(v, n),
+    });
+    bw.flush();
+    bw.out
 }
 
 #[cfg(test)]

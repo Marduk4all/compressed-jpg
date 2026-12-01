@@ -12,7 +12,9 @@ use compressed_jpg_core::TableSet;
 
 use crate::coeff::{CoefImage, Component};
 use crate::tables;
-use crate::trellis::{RateModel, quantize_block};
+use rayon::prelude::*;
+
+use crate::trellis::{RateModel, count_block, quantize_block};
 
 /// Zickzack-Position → natürliche Position (Zeile für Zeile).
 const ZIGZAG: [usize; 64] = [
@@ -220,7 +222,7 @@ pub fn requantize(
         };
         let blocks = c
             .blocks
-            .iter()
+            .par_iter()
             .map(|b| std::array::from_fn(|k| round(b[k] as i32 * mult[k], new[k])))
             .collect();
         components.push(Component {
@@ -246,10 +248,10 @@ pub fn requantize(
         let ideal = is_ideal(img);
         for (ci, (c, src)) in components.iter_mut().zip(&img.components).enumerate() {
             let (mult, new) = &plan[ci];
-            for (b, s) in c.blocks.iter_mut().zip(&src.blocks) {
+            c.blocks.par_iter_mut().zip(&src.blocks).for_each(|(b, s)| {
                 let x8 = std::array::from_fn(|k| s[k] as i32 * mult[k]);
                 *b = quantize_block(&x8, new, b[0], rate, ci.min(1), lambda, ideal);
-            }
+            });
         }
     }
     Ok(CoefImage {
@@ -258,6 +260,16 @@ pub fn requantize(
         components,
         qtables,
     })
+}
+
+/// Zwei Symbolstatistiken addieren.
+fn add_freq(mut a: [[u32; 256]; 2], b: [[u32; 256]; 2]) -> [[u32; 256]; 2] {
+    for t in 0..2 {
+        for k in 0..256 {
+            a[t][k] += b[t][k];
+        }
+    }
+    a
 }
 
 /// Stichprobe für [`rate_model`]: jeder so vielte Block (ungerade, damit
@@ -275,21 +287,26 @@ pub fn rate_model(
 ) -> Result<RateModel, compressed_jpg_core::Error> {
     let plan = plan(img, set, luma_milli, chroma_milli)?;
     let round = rounding(img);
-    Ok(RateModel::from_blocks(
-        img.components
-            .iter()
-            .zip(plan)
-            .enumerate()
-            .flat_map(|(ci, (c, (mult, new)))| {
-                // jeder RATE_STRIDE-te Block genügt für die Statistik
-                c.blocks.iter().step_by(RATE_STRIDE).map(move |b| {
-                    (
-                        ci.min(1),
-                        std::array::from_fn(|k| round(b[k] as i32 * mult[k], new[k])),
-                    )
-                })
-            }),
-    ))
+    // parallel zählen, ganze Zahlen addieren – unabhängig von der Aufteilung
+    let mut freq = [[0u32; 256]; 2];
+    for (ci, (c, (mult, new))) in img.components.iter().zip(plan).enumerate() {
+        let f = c
+            .blocks
+            .par_iter()
+            // jeder RATE_STRIDE-te Block genügt für die Statistik
+            .step_by(RATE_STRIDE)
+            .fold(
+                || [[0u32; 256]; 2],
+                |mut f, b| {
+                    let r = std::array::from_fn(|k| round(b[k] as i32 * mult[k], new[k]));
+                    count_block(&mut f, ci, &r);
+                    f
+                },
+            )
+            .reduce(|| [[0u32; 256]; 2], add_freq);
+        freq = add_freq(freq, f);
+    }
+    Ok(RateModel::from_freq(freq))
 }
 
 #[cfg(test)]
