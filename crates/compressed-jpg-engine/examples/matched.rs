@@ -1,6 +1,6 @@
 //! Fairer Vergleich (Entwicklerwerkzeug): kodiert das Original mit unseren
 //! Tabellen so, dass die Datei (inkl. Metadaten) höchstens so groß ist wie die
-//! Referenz (z. B. JPEGmini). Danach mit `--example diff` vergleichen.
+//! Referenz (Ergebnis eines anderen Optimierers). Danach mit `--example diff` vergleichen.
 //! Aufruf: … --example matched -- original.jpg referenz.jpg ausgabe.jpg
 #![allow(clippy::unwrap_used)]
 

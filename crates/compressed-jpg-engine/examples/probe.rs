@@ -1,6 +1,6 @@
-//! Kalibrierung (Entwicklerwerkzeug): bewertet JPEGmini-Ergebnisse gegen das
+//! Kalibrierung (Entwicklerwerkzeug): bewertet Referenz-Ergebnisse gegen das
 //! Original und tastet für jede Tabellenform die Skalierung ab.
-//! Aufruf: cargo run --release -p compressed-jpg-engine --example probe -- corpus/private/X.JPG [corpus/private/X.jpegmini.jpg]
+//! Aufruf: cargo run --release -p compressed-jpg-engine --example probe -- corpus/private/X.JPG [corpus/private/X.ref.jpg]
 #![allow(clippy::unwrap_used)]
 
 use std::time::Instant;
@@ -30,7 +30,7 @@ fn main() {
         let mj = m.jpeg.as_ref().unwrap();
         let main = m.input_bytes - mj.trailing_bytes;
         println!(
-            "jpegmini: bytes {main} mean {:.2} p5 {:.2} min {:.2}  ({:.1}s)",
+            "reference: bytes {main} mean {:.2} p5 {:.2} min {:.2}  ({:.1}s)",
             v.mean,
             v.p5,
             v.min,

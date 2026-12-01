@@ -1,5 +1,5 @@
 //! Bewertungswerkzeug (nie ausgeliefert): komprimiert einen Korpus im Speicher,
-//! vergleicht mit JPEGmini-Referenzen (`<name>.jpegmini.jpg`) und schreibt
+//! vergleicht mit Referenz-Ergebnissen eines anderen Optimierers (`<name>.ref.jpg`) und schreibt
 //! `results.json` + `report.md`; `ab` vergleicht zwei Läufe.
 //!
 //!   compressed-jpg-eval run corpus/private -p standard -o results/base [--matched] [--tiles] [--save-images]
@@ -26,7 +26,7 @@ struct Cli {
 
 #[derive(Subcommand)]
 enum Cmd {
-    /// Compress every original in a folder and compare with JPEGmini.
+    /// Compress every original in a folder and compare with the references.
     Run {
         dir: PathBuf,
         #[arg(short, long, default_value = DEFAULT_PROFILE, value_parser = PROFILES)]
@@ -36,7 +36,7 @@ enum Cmd {
         config: Option<PathBuf>,
         #[arg(short, long)]
         out: PathBuf,
-        /// Also encode with our tables at exactly the JPEGmini file size.
+        /// Also encode with our tables at exactly the reference file size.
         #[arg(long)]
         matched: bool,
         /// Write per-tile scores (CSV) for the masking analysis.
@@ -77,8 +77,8 @@ struct Record {
     #[serde(default)]
     chroma_quality: Option<f64>,
     seconds: f64,
-    jpegmini: Option<Score>,
-    /// Unsere Kodierung bei JPEGmini-Dateigröße.
+    reference: Option<Score>,
+    /// Unsere Kodierung bei der Dateigröße der Referenz.
     matched: Option<Score>,
     error: Option<String>,
 }
@@ -175,7 +175,7 @@ fn originals(dir: &Path) -> Result<Vec<PathBuf>> {
                 .map(|n| n.to_string_lossy().to_lowercase())
                 .unwrap_or_default();
             compressed_jpg_io::supported(p)
-                && !n.ends_with(".jpegmini.jpg")
+                && !n.ends_with(".ref.jpg")
                 && !compressed_jpg_io::is_output(p)
                 && !n.starts_with('.')
         })
@@ -186,7 +186,7 @@ fn originals(dir: &Path) -> Result<Vec<PathBuf>> {
 
 fn reference(orig: &Path) -> Option<PathBuf> {
     let stem = orig.file_stem()?.to_string_lossy().into_owned();
-    let p = orig.with_file_name(format!("{stem}.jpegmini.jpg"));
+    let p = orig.with_file_name(format!("{stem}.ref.jpg"));
     p.exists().then_some(p)
 }
 
@@ -247,7 +247,7 @@ fn run(args: Cmd) -> Result<()> {
                 }
                 None => None,
             };
-            let mut jm = None;
+            let mut rf = None;
             let mut mt = None;
             if let Some(refp) = reference(&input) {
                 let rb = std::fs::read(&refp)?;
@@ -257,10 +257,10 @@ fn run(args: Cmd) -> Result<()> {
                     let m = matched(&loaded, &cfg, s.bytes)?;
                     mt = Some(score(&loaded.image, &m, &rects)?.0);
                 }
-                jm = Some(s);
+                rf = Some(s);
             }
             if tiles {
-                let mut csv = String::from("x,y,w,h,activity,texture,ours,jpegmini\n");
+                let mut csv = String::from("x,y,w,h,activity,texture,ours,reference\n");
                 for (k, r) in rects.iter().enumerate() {
                     let col = |c: usize| {
                         csv_cols
@@ -293,7 +293,7 @@ fn run(args: Cmd) -> Result<()> {
                 quality: rep.quality,
                 chroma_quality: rep.chroma_quality,
                 seconds,
-                jpegmini: jm,
+                reference: rf,
                 matched: mt,
                 error: None,
             })
@@ -308,7 +308,7 @@ fn run(args: Cmd) -> Result<()> {
             quality: None,
             chroma_quality: None,
             seconds: 0.0,
-            jpegmini: None,
+            reference: None,
             matched: None,
             error: Some(format!("{e:#}")),
         });
@@ -334,7 +334,7 @@ fn report(rs: &[Record], cfg: &compressed_jpg_core::Config) -> String {
     );
     let _ = writeln!(
         s,
-        "| Bild | Original MB | wir MB | q Luma/Chroma | Mittel / p5 | PSNR-Y | ΔE Ø / 99 % | JPEGmini MB | Mittel / p5 | PSNR-Y | ΔE Ø / 99 % | wir/JM | gleiche Größe: Mittel / p5 / PSNR-Y |"
+        "| Bild | Original MB | wir MB | q Luma/Chroma | Mittel / p5 | PSNR-Y | ΔE Ø / 99 % | Referenz MB | Mittel / p5 | PSNR-Y | ΔE Ø / 99 % | wir/Ref | gleiche Größe: Mittel / p5 / PSNR-Y |"
     );
     let _ = writeln!(s, "|---|---|---|---|---|---|---|---|---|---|---|---|---|");
     let (mut so, mut sw, mut sj, mut sw_ref) = (0u64, 0u64, 0u64, 0u64);
@@ -355,7 +355,7 @@ fn report(rs: &[Record], cfg: &compressed_jpg_core::Config) -> String {
                     o.mean, o.p5, o.psnr_y, o.de_mean, o.de_p99
                 )
             });
-        let (j, ratio) = match &r.jpegmini {
+        let (j, ratio) = match &r.reference {
             Some(j) => {
                 sj += j.bytes;
                 sw_ref += ours_b;
@@ -394,7 +394,7 @@ fn report(rs: &[Record], cfg: &compressed_jpg_core::Config) -> String {
     }
     let _ = writeln!(
         s,
-        "\nSumme: Original {} MB → wir {} MB. Bilder mit Referenz: wir {} MB, JPEGmini {} MB ({:.0} %).",
+        "\nSumme: Original {} MB → wir {} MB. Bilder mit Referenz: wir {} MB, Referenz {} MB ({:.0} %).",
         mb(so),
         mb(sw),
         mb(sw_ref),

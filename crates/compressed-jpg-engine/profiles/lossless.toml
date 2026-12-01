@@ -7,7 +7,7 @@
 # (Maskierung). Der Zuschlag gilt voll bis Feinstruktur `smooth_texture` und
 # läuft bis `rough_texture` aus. global = Mittel, tiles = 5-%-Perzentil der
 # Kachelwerte nach Abzug des Zuschlags. Kalibriert in M2 an 18 Fotos gegen
-# JPEGmini 3.14 (PLAN.md, „Stand M2“).
+# einen Referenz-Optimierer (PLAN.md, „Stand M2“).
 #
 # Farbe: SSIMULACRA2 gewichtet Farbe schwach, daher ein eigener Wächter –
 # höchstens `color_p99` ΔE 2000 bei 99 % der 8×8-Blöcke. Die Farbtabelle wird

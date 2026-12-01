@@ -14,7 +14,7 @@ pub use image::{AppSegment, Image8, JpegInfo, Metadata};
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, Default)]
 #[serde(rename_all = "kebab-case")]
 pub enum Subsampling {
-    /// JPEG-Eingabe: Unterabtastung des Originals übernehmen (wie JPEGmini).
+    /// JPEG-Eingabe: Unterabtastung des Originals übernehmen (wie bei verbreiteten Optimierern).
     /// Andere Eingaben: 4:2:0 und 4:4:4 probieren, die kleinere gültige Datei gewinnt.
     #[default]
     Auto,

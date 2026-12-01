@@ -7,7 +7,7 @@
 //!
 //! PSNR der Helligkeit: reines Pixelmaß. Es zählt auch Änderungen im
 //! Bildrauschen, die man nicht sieht – verrauschte Fotos liegen daher
-//! niedriger als glatte, ohne schlechter auszusehen (JPEGmini: 35–51 dB auf
+//! niedriger als glatte, ohne schlechter auszusehen (Referenz-Optimierer: 35–51 dB auf
 //! dem Testkorpus). Die Grenzen sind entsprechend großzügig.
 
 /// Bewertung eines Messwerts.
