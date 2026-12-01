@@ -1,6 +1,6 @@
 # Compressed JPG
 
-**Intelligente, wahrnehmungsgesteuerte JPEG-Optimierung: Fotos oft 50–75 % kleiner ohne sichtbaren Verlust – gleiche Pixelmaße, Metadaten und Farbprofil bleiben. Kostenlos, Open Source und offline.**
+**Intelligente, wahrnehmungsgesteuerte JPEG-Optimierung: Fotos oft etwa halb so groß ohne sichtbaren Verlust – gleiche Pixelmaße, Metadaten und Farbprofil bleiben. Kostenlos, Open Source und offline.**
 
 [![Release](https://img.shields.io/github/v/release/Marduk4all/compressed-jpg)](https://github.com/Marduk4all/compressed-jpg/releases/latest)
 [![CI](https://github.com/Marduk4all/compressed-jpg/actions/workflows/ci.yml/badge.svg)](https://github.com/Marduk4all/compressed-jpg/actions/workflows/ci.yml)
@@ -18,7 +18,7 @@ Fotos aus der Kamera werden in sehr hoher Qualität gespeichert – viel höher,
 Deine Fotos verlassen nie deinen Rechner.
 
 <p align="center">
-  <img src="docs/images/comparison-de.png" alt="Ein Kamerafoto (1,79 MB) und das Ergebnis von Compressed JPG (547 KB) als 1:1-Ausschnitte einer roten Scheune und eines Wolkenhimmels, die gleich aussehen; der achtfach verstärkte Unterschied zeigt nur feines graues Rauschen">
+  <img src="docs/images/comparison-de.png" alt="Ein Kamerafoto (1,79 MB) und das Ergebnis von Compressed JPG (874 KB) als 1:1-Ausschnitte einer roten Scheune und eines Wolkenhimmels, die gleich aussehen; der achtfach verstärkte Unterschied zeigt nur feines graues Rauschen">
 </p>
 
 <p align="center">
@@ -39,8 +39,8 @@ Deine Fotos verlassen nie deinen Rechner.
 
 | Fotos | Original | Compressed JPG (`standard`) | Ersparnis |
 |---|---|---|---|
-| Fiktives Beispielfoto ([docs/sample](docs/sample/sample-photo.jpg)), 6 MP, Kamera-JPEG Qualität 95 | 1,79 MB | 547 KB | −70 % |
-| 19 echte Kamera-JPEGs von mehreren Kameras | 155 MB | 56 MB | −64 % (43–78 % je Foto) |
+| Fiktives Beispielfoto ([docs/sample](docs/sample/sample-photo.jpg)), 6 MP, Kamera-JPEG Qualität 95 | 1,79 MB | 874 KB | −52 % |
+| 19 echte Kamera-JPEGs von mehreren Kameras | 155 MB | 87 MB | −44 % (10–64 % je Foto) |
 
 Alle Ergebnisse halten die Schwellen des Profils `standard`; die Farbabweichung bleibt bei 99 % aller 8×8-Blöcke unter ΔE 1,2 – deutlich unter der Merklichkeitsschwelle von etwa 2,3. Gemessen mit [`compressed-jpg-eval`](#für-entwickler).
 
@@ -69,9 +69,9 @@ Alle Ergebnisse halten die Schwellen des Profils `standard`; die Farbabweichung 
 | Profil | Beispielfoto | Einsatz |
 |---|---|---|
 | `lossless` (Verlustfrei) | 1,68 MB (−6 %) | pixelgenau, verpackt nur JPEGs neu |
-| `best` (Beste Qualität) | 977 KB (−47 %) | unsichtbar auch bei 200 % Vergrößerung |
-| `standard` (Voreinstellung) | 547 KB (−70 %) | bei 100 % nicht unterscheidbar |
-| `small` (Klein) | 351 KB (−81 %) | Unterschiede nur im direkten Vergleich |
+| `best` (Beste Qualität) | 1,29 MB (−28 %) | unsichtbar auch bei 200 % Vergrößerung |
+| `standard` (Voreinstellung) | 874 KB (−52 %) | bei 100 % nicht unterscheidbar |
+| `small` (Klein) | 547 KB (−70 %) | Unterschiede nur im direkten Vergleich |
 
 Jede Schwelle lässt sich in der App unter *Feineinstellungen* anpassen, auf der Kommandozeile mit `dump-config` und `-c`.
 

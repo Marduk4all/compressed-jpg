@@ -210,8 +210,8 @@ impl Default for Config {
             profile: Some("standard".to_string()),
             lossless: false,
             thresholds: Thresholds {
-                global: 79.0,
-                tiles: 75.0,
+                global: 84.0,
+                tiles: 80.0,
                 tile_size: 256,
                 smooth_bonus: 13.0,
                 smooth_texture: 0.5,

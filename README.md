@@ -1,6 +1,6 @@
 # Compressed JPG
 
-**Smart perceptual JPEG optimization: photos often 50–75 % smaller without visible loss – same pixel size, metadata and color profile kept. Free, open source and offline.**
+**Smart perceptual JPEG optimization: photos often about half the size without visible loss – same pixel size, metadata and color profile kept. Free, open source and offline.**
 
 [![Release](https://img.shields.io/github/v/release/Marduk4all/compressed-jpg)](https://github.com/Marduk4all/compressed-jpg/releases/latest)
 [![CI](https://github.com/Marduk4all/compressed-jpg/actions/workflows/ci.yml/badge.svg)](https://github.com/Marduk4all/compressed-jpg/actions/workflows/ci.yml)
@@ -18,7 +18,7 @@ Photos straight from the camera are saved at a very high quality – much higher
 Your photos never leave your computer.
 
 <p align="center">
-  <img src="docs/images/comparison-en.png" alt="A camera photo (1.79 MB) and the Compressed JPG result (547 KB) as 1:1 crops of a red barn and a cloudy sky, looking identical; the difference amplified eight times shows only fine gray noise">
+  <img src="docs/images/comparison-en.png" alt="A camera photo (1.79 MB) and the Compressed JPG result (874 KB) as 1:1 crops of a red barn and a cloudy sky, looking identical; the difference amplified eight times shows only fine gray noise">
 </p>
 
 <p align="center">
@@ -39,8 +39,8 @@ Your photos never leave your computer.
 
 | Photos | Original | Compressed JPG (`standard`) | Saving |
 |---|---|---|---|
-| Fictitious sample photo ([docs/sample](docs/sample/sample-photo.jpg)), 6 MP, camera JPEG quality 95 | 1.79 MB | 547 KB | −70 % |
-| 19 real camera JPEGs from several cameras | 155 MB | 56 MB | −64 % (43–78 % per photo) |
+| Fictitious sample photo ([docs/sample](docs/sample/sample-photo.jpg)), 6 MP, camera JPEG quality 95 | 1.79 MB | 874 KB | −52 % |
+| 19 real camera JPEGs from several cameras | 155 MB | 87 MB | −44 % (10–64 % per photo) |
 
 All results hold the thresholds of the `standard` profile; the color difference stays below ΔE 1.2 for 99 % of all 8×8 blocks – well below what the eye notices (about 2.3). Measured with [`compressed-jpg-eval`](#for-developers).
 
@@ -69,9 +69,9 @@ All results hold the thresholds of the `standard` profile; the color difference 
 | Profile | Sample photo | Use |
 |---|---|---|
 | `lossless` | 1.68 MB (−6 %) | pixel-identical, repacks JPEGs only |
-| `best` | 977 KB (−47 %) | invisible even at 200 % zoom |
-| `standard` (default) | 547 KB (−70 %) | indistinguishable at 100 % |
-| `small` | 351 KB (−81 %) | differences only side by side |
+| `best` | 1.29 MB (−28 %) | invisible even at 200 % zoom |
+| `standard` (default) | 874 KB (−52 %) | indistinguishable at 100 % |
+| `small` | 547 KB (−70 %) | differences only side by side |
 
 Every threshold can be adjusted in the app under *Fine tuning*, or on the command line with `dump-config` and `-c`.
 
