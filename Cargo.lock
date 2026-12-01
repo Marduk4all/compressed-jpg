@@ -758,7 +758,7 @@ dependencies = [
 
 [[package]]
 name = "compressed-jpg-cli"
-version = "0.2.0"
+version = "0.3.0"
 dependencies = [
  "anyhow",
  "clap",
@@ -770,7 +770,7 @@ dependencies = [
 
 [[package]]
 name = "compressed-jpg-codec"
-version = "0.2.0"
+version = "0.3.0"
 dependencies = [
  "compressed-jpg-core",
  "jpeg-decoder",
@@ -780,7 +780,7 @@ dependencies = [
 
 [[package]]
 name = "compressed-jpg-core"
-version = "0.2.0"
+version = "0.3.0"
 dependencies = [
  "serde",
  "thiserror 2.0.21",
@@ -788,7 +788,7 @@ dependencies = [
 
 [[package]]
 name = "compressed-jpg-engine"
-version = "0.2.0"
+version = "0.3.0"
 dependencies = [
  "compressed-jpg-codec",
  "compressed-jpg-core",
@@ -804,7 +804,7 @@ dependencies = [
 
 [[package]]
 name = "compressed-jpg-eval"
-version = "0.2.0"
+version = "0.3.0"
 dependencies = [
  "anyhow",
  "clap",
@@ -819,7 +819,7 @@ dependencies = [
 
 [[package]]
 name = "compressed-jpg-gui"
-version = "0.2.0"
+version = "0.3.0"
 dependencies = [
  "compressed-jpg-core",
  "compressed-jpg-engine",
@@ -838,7 +838,7 @@ dependencies = [
 
 [[package]]
 name = "compressed-jpg-io"
-version = "0.2.0"
+version = "0.3.0"
 dependencies = [
  "compressed-jpg-core",
  "gif",
@@ -850,7 +850,7 @@ dependencies = [
 
 [[package]]
 name = "compressed-jpg-metric"
-version = "0.2.0"
+version = "0.3.0"
 dependencies = [
  "compressed-jpg-core",
  "rayon",
