@@ -18,7 +18,7 @@ Fotos aus der Kamera werden in sehr hoher Qualität gespeichert – viel höher,
 Deine Fotos verlassen nie deinen Rechner.
 
 <p align="center">
-  <img src="docs/images/comparison-de.png" alt="Ein Kamerafoto (1,79 MB) und das Ergebnis von Compressed JPG (532 KB) als 1:1-Ausschnitte einer roten Scheune und eines Wolkenhimmels, die gleich aussehen; der achtfach verstärkte Unterschied zeigt nur feines graues Rauschen">
+  <img src="docs/images/comparison-de.png" alt="Ein Kamerafoto (1,79 MB) und das Ergebnis von Compressed JPG (547 KB) als 1:1-Ausschnitte einer roten Scheune und eines Wolkenhimmels, die gleich aussehen; der achtfach verstärkte Unterschied zeigt nur feines graues Rauschen">
 </p>
 
 <p align="center">
@@ -39,8 +39,8 @@ Deine Fotos verlassen nie deinen Rechner.
 
 | Fotos | Original | Compressed JPG (`standard`) | Ersparnis |
 |---|---|---|---|
-| Fiktives Beispielfoto ([docs/sample](docs/sample/sample-photo.jpg)), 6 MP, Kamera-JPEG Qualität 95 | 1,79 MB | 532 KB | −71 % |
-| 19 echte Kamera-JPEGs von mehreren Kameras | 155 MB | 56 MB | −64 % (42–78 % je Foto) |
+| Fiktives Beispielfoto ([docs/sample](docs/sample/sample-photo.jpg)), 6 MP, Kamera-JPEG Qualität 95 | 1,79 MB | 547 KB | −70 % |
+| 19 echte Kamera-JPEGs von mehreren Kameras | 155 MB | 56 MB | −64 % (43–78 % je Foto) |
 
 Alle Ergebnisse halten die Schwellen des Profils `standard`; die Farbabweichung bleibt bei 99 % aller 8×8-Blöcke unter ΔE 1,2 – deutlich unter der Merklichkeitsschwelle von etwa 2,3. Gemessen mit [`compressed-jpg-eval`](#für-entwickler).
 
@@ -55,7 +55,7 @@ Alle Ergebnisse halten die Schwellen des Profils `standard`; die Farbabweichung 
 
 - **Qualität je Foto:** die stärkste Kompression, die jedes Foto verträgt – gemessen, nicht geschätzt. Die Farbauflösung (4:2:0, 4:2:2, 4:4:4 und die Farbquantisierung) wird eigens gewählt.
 - **Sonst ändert sich nichts:** gleiche Pixelmaße, nie gedreht (das Ausrichtungs-Tag bleibt). EXIF, XMP, IPTC und das ICC-Farbprofil bleiben; auf Wunsch Metadaten entfernen (Farbprofil und Ausrichtung bleiben).
-- **JPEG-Eingaben auf Koeffizientenebene:** JPEGs werden direkt auf ihren DCT-Koeffizienten neu quantisiert – kein zweites Runden über Pixel, Farben und Farbebenen bleiben exakt. Trellis-Quantisierung wählt jeden Koeffizienten nach dem besten Verhältnis von Bits zu sichtbarem Fehler, statt stur zu runden.
+- **JPEG-Eingaben auf Koeffizientenebene:** JPEGs werden direkt auf ihren DCT-Koeffizienten neu quantisiert – kein zweites Runden über Pixel, Farben und Farbebenen bleiben exakt.
 - **Nie größer:** Wäre die Ersparnis unter 3 %, wird nichts geschrieben („bereits optimal“).
 - **Profil Verlustfrei:** verpackt JPEGs Pixel für Pixel identisch neu, mit optimierten Huffman-Tabellen und progressiven Scans.
 - **Qualitätskontrolle:** Farbabweichung (ΔE) und PSNR je Foto mit grüner, gelber oder roter Ampel, dazu eine Vorher-Nachher-Ansicht mit Zoom.
@@ -69,9 +69,9 @@ Alle Ergebnisse halten die Schwellen des Profils `standard`; die Farbabweichung 
 | Profil | Beispielfoto | Einsatz |
 |---|---|---|
 | `lossless` (Verlustfrei) | 1,68 MB (−6 %) | pixelgenau, verpackt nur JPEGs neu |
-| `best` (Beste Qualität) | 1009 KB (−45 %) | unsichtbar auch bei 200 % Vergrößerung |
-| `standard` (Voreinstellung) | 532 KB (−71 %) | bei 100 % nicht unterscheidbar |
-| `small` (Klein) | 346 KB (−81 %) | Unterschiede nur im direkten Vergleich |
+| `best` (Beste Qualität) | 977 KB (−47 %) | unsichtbar auch bei 200 % Vergrößerung |
+| `standard` (Voreinstellung) | 547 KB (−70 %) | bei 100 % nicht unterscheidbar |
+| `small` (Klein) | 351 KB (−81 %) | Unterschiede nur im direkten Vergleich |
 
 Jede Schwelle lässt sich in der App unter *Feineinstellungen* anpassen, auf der Kommandozeile mit `dump-config` und `-c`.
 

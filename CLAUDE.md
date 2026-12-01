@@ -20,7 +20,7 @@ Gesamtplan und Meilensteine: `PLAN.md` (verbindlich; Abweichungen dort nachtrage
 - Qualität wird **je Bild gesucht**: mehrfach kodieren, Wahrnehmungsmaß (SSIMULACRA2 je Kachel, Mittel + 5-%-Perzentil) gegen das dekodierte Original, kleinster Kandidat über der Schwelle gewinnt. Glatte Kacheln müssen um `smooth_bonus` besser sein (Maskierung; kalibriert gegen die Referenz, PLAN.md „Stand M2“). Schwellen nur mit `compressed-jpg-eval`-Lauf und Sichtprüfung ändern.
 - **Farbe eigens prüfen:** SSIMULACRA2 gewichtet Farbe schwach. Farb-Wächter `color_p99` (ΔE 2000) und getrennte Chroma-Skalierung (`chroma_ratios`, nie > 1) gehören zusammen; bei JPEG-Eingaben gleicher Unterabtastung werden die Farbebenen zurückgewonnen (`codec::chroma`).
 - **Tabellenform `psnr-hvs`** in allen Profilen (M4e): am Korpus 4–9 % kleiner als `ms-ssim`; Wahl der Form oder Neigung je Bild lohnt nicht (PLAN.md „Stand M4e“).
-- **Trellis** (`trellis` in `Config`, λ 0,1): Fehlermaß `(x − l·q)·q̄/q²` – das übliche Maß in Quantisierungsstufen bringt gegen SSIMULACRA2 nichts (PLAN.md „Stand M4d“). Rate-Modell immer aus dem ganzen Bild, sonst entscheiden Probekacheln anders als die Vollkodierung.
+- **Trellis** (`trellis` in `Config`) ist in allen Profilen **aus** (M4g): glättet feines Korn sichtbar bei 400 %, SSIMULACRA2 merkt es kaum; mit `psnr-hvs` nur 0,4–1,6 % Gewinn. Code bleibt (Fehlermaß `(x − l·q)·q̄/q²`, Rate-Modell aus dem ganzen Bild). Detailverlust in feiner Textur mit `--example detail` und `--example zoom` prüfen, nicht nur mit SSIMULACRA2.
 - Ausgabe nie größer als das Original; unter `min_saving_percent` → „bereits optimal“, keine Datei.
 - Bei JPEG-Eingabe nie oberhalb der geschätzten Original-Qualität suchen.
 - Selbst geschrieben statt Abhängigkeit: Metadaten-Marker (APP1/APP2/APP13), Trellis-Quantisierung und Koeffizienten-Transcoder (M4) – es gibt dafür nichts Brauchbares in reinem Rust.
@@ -48,7 +48,7 @@ Gesamtplan und Meilensteine: `PLAN.md` (verbindlich; Abweichungen dort nachtrage
 - Icon: `swift scripts/make-icon.swift` (Entwürfe nach `out/icons`) · `swift scripts/make-icon.swift --assets Q6` · Social Preview: `swift scripts/social-preview.swift` · Beispielfoto und Vergleichsbild: `--example sample_photo` (Aufruf in `scripts/comparison-image.swift`), dann `swift scripts/comparison-image.swift`
 - Lizenzen: `scripts/licenses.sh`
 - Bewertung: `cargo run --release -p compressed-jpg-eval -- run corpus/private -p standard -o results/x [--matched] [--tiles] [--save-images]` · `… -- ab results/a results/b` (Ergebnisse in `/results/`, ignoriert)
-- Einzelvergleich: `cargo run --release -p compressed-jpg-engine --example crops|diff|matched|probe|color -- …`
+- Einzelvergleich: `cargo run --release -p compressed-jpg-engine --example crops|diff|matched|probe|color|detail|zoom -- …`
 
 ## Testdaten
 - Vergleichsbilder (Original + Ergebnis des Referenz-Optimierers) nur in `corpus/private/` (ignoriert): `<name>.<ext>` und `<name>.ref.jpg`. Derzeit Symlinks auf `/Volumes/2TB extern/Claude Projekte/temp/Bilder/{Original,…}/` (22 Fotos, 18 mit Referenz-Fassung; wo die Referenz nichts geändert hat, gibt es keinen Link).

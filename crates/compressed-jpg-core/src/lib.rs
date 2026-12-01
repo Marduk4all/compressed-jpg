@@ -82,7 +82,7 @@ fn default_true() -> bool {
 }
 
 fn default_trellis() -> f64 {
-    0.1
+    0.0
 }
 
 fn default_chroma_ratios() -> Vec<f64> {
@@ -229,7 +229,7 @@ impl Default for Config {
             quality_report: true,
             parallel_files: 2,
             threads: 0,
-            trellis: 0.1,
+            trellis: 0.0,
         }
     }
 }

@@ -18,7 +18,7 @@ Photos straight from the camera are saved at a very high quality – much higher
 Your photos never leave your computer.
 
 <p align="center">
-  <img src="docs/images/comparison-en.png" alt="A camera photo (1.79 MB) and the Compressed JPG result (532 KB) as 1:1 crops of a red barn and a cloudy sky, looking identical; the difference amplified eight times shows only fine gray noise">
+  <img src="docs/images/comparison-en.png" alt="A camera photo (1.79 MB) and the Compressed JPG result (547 KB) as 1:1 crops of a red barn and a cloudy sky, looking identical; the difference amplified eight times shows only fine gray noise">
 </p>
 
 <p align="center">
@@ -39,8 +39,8 @@ Your photos never leave your computer.
 
 | Photos | Original | Compressed JPG (`standard`) | Saving |
 |---|---|---|---|
-| Fictitious sample photo ([docs/sample](docs/sample/sample-photo.jpg)), 6 MP, camera JPEG quality 95 | 1.79 MB | 532 KB | −71 % |
-| 19 real camera JPEGs from several cameras | 155 MB | 56 MB | −64 % (42–78 % per photo) |
+| Fictitious sample photo ([docs/sample](docs/sample/sample-photo.jpg)), 6 MP, camera JPEG quality 95 | 1.79 MB | 547 KB | −70 % |
+| 19 real camera JPEGs from several cameras | 155 MB | 56 MB | −64 % (43–78 % per photo) |
 
 All results hold the thresholds of the `standard` profile; the color difference stays below ΔE 1.2 for 99 % of all 8×8 blocks – well below what the eye notices (about 2.3). Measured with [`compressed-jpg-eval`](#for-developers).
 
@@ -55,7 +55,7 @@ All results hold the thresholds of the `standard` profile; the color difference 
 
 - **Quality per photo:** the strongest compression each photo can take – measured, not guessed. Color resolution (4:2:0, 4:2:2, 4:4:4 and the color quantization) is chosen separately.
 - **Nothing else changes:** same pixel size, never rotated (the orientation tag stays). EXIF, XMP, IPTC and the ICC color profile are kept; optionally remove metadata (color profile and orientation stay).
-- **JPEG inputs on the coefficient level:** JPEGs are re-quantized directly on their DCT coefficients – no second rounding through pixels, colors and chroma planes stay exact. Trellis quantization picks each coefficient for the best ratio of bits to visible error instead of plainly rounding.
+- **JPEG inputs on the coefficient level:** JPEGs are re-quantized directly on their DCT coefficients – no second rounding through pixels, colors and chroma planes stay exact.
 - **Never larger:** if the saving would be under 3 %, nothing is written (“already optimal”).
 - **Lossless profile:** repacks JPEGs pixel for pixel identically with optimized Huffman tables and progressive scans.
 - **Quality check:** color difference (ΔE) and PSNR per photo with a green, yellow or red light, plus a before/after view with zoom.
@@ -69,9 +69,9 @@ All results hold the thresholds of the `standard` profile; the color difference 
 | Profile | Sample photo | Use |
 |---|---|---|
 | `lossless` | 1.68 MB (−6 %) | pixel-identical, repacks JPEGs only |
-| `best` | 1009 KB (−45 %) | invisible even at 200 % zoom |
-| `standard` (default) | 532 KB (−71 %) | indistinguishable at 100 % |
-| `small` | 346 KB (−81 %) | differences only side by side |
+| `best` | 977 KB (−47 %) | invisible even at 200 % zoom |
+| `standard` (default) | 547 KB (−70 %) | indistinguishable at 100 % |
+| `small` | 351 KB (−81 %) | differences only side by side |
 
 Every threshold can be adjusted in the app under *Fine tuning*, or on the command line with `dump-config` and `-c`.
 

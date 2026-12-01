@@ -18,10 +18,10 @@ subsampling = "auto"
 # Tabellenform: psnr-hvs (mozjpeg) – am Korpus 4–9 % kleiner als ms-ssim bei
 # gleichen Schwellen, besser als jede Form je Bild zu wählen (PLAN.md, „Stand M4e“).
 tables = "psnr-hvs"
-# Trellis-Quantisierung (M4d): Gewicht der Bits gegen den Fehler; am Korpus
-# −2 bis −3,5 % (JPEG-Eingaben), −2,6 % (PNG/TIFF) bei gleichen Schwellen
-# (PLAN.md, „Stand M4d“). 0 = aus.
-trellis = 0.1
+# Trellis-Quantisierung (M4d) ist aus: Sie glättet feines Korn (Wasser,
+# Schotter, Laub) sichtbar bei 400 %, was SSIMULACRA2 kaum bestraft; mit der
+# Tabellenform psnr-hvs spart sie nur noch 0,4–1,6 % (PLAN.md, „Stand M4g“).
+trellis = 0.0
 min_saving_percent = 3.0
 progressive = true
 chroma_ratios = [0.5, 0.75, 1.0]
