@@ -89,6 +89,7 @@ fn same_values(a: &Config, b: &Config) -> bool {
         && a.chroma_ratios == b.chroma_ratios
         && a.parallel_files == b.parallel_files
         && a.threads == b.threads
+        && close(a.trellis, b.trellis)
 }
 
 /// Zustand zum Speichern.

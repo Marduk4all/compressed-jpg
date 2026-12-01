@@ -12,6 +12,7 @@ pub mod chroma;
 pub mod coeff;
 pub mod requant;
 pub mod tables;
+pub mod trellis;
 
 /// Abtastung der Farbkanäle relativ zur Helligkeit.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]

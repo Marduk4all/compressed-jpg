@@ -12,6 +12,7 @@ use compressed_jpg_core::TableSet;
 
 use crate::coeff::{CoefImage, Component};
 use crate::tables;
+use crate::trellis::{RateModel, quantize_block};
 
 /// Zickzack-Position → natürliche Position (Zeile für Zeile).
 const ZIGZAG: [usize; 64] = [
@@ -122,16 +123,20 @@ fn rescale(c: i16, q_old: u16, q_new: u16) -> i16 {
 /// Koeffizienten auf die Tabellen `set` (Luma `luma_milli`, Farbe
 /// `chroma_milli`, wie [`tables::scaled`]) umrechnen. Erste Komponente =
 /// Helligkeit, übrige = Farbe. Komponenten mit gleicher Ziel-Tabelle teilen
-/// sich einen Tabellenplatz.
+/// sich einen Tabellenplatz. `lambda > 0`: Wechselkoeffizienten per
+/// [`trellis`] wählen statt runden (Wunschwert = alte Stufe · alte Tabelle).
 pub fn requantize(
     img: &CoefImage,
     set: TableSet,
     luma_milli: u32,
     chroma_milli: u32,
+    lambda: f32,
+    rate: Option<&RateModel>,
 ) -> Result<CoefImage, compressed_jpg_core::Error> {
     let (luma, chroma) = tables::scaled(set, luma_milli, chroma_milli);
     let mut qtables: [Option<[u16; 64]>; 4] = [None; 4];
     let mut components = Vec::with_capacity(img.components.len());
+    let mut olds = Vec::with_capacity(img.components.len());
     for (ci, c) in img.components.iter().enumerate() {
         let old = img.qtables[c.tq as usize & 3].ok_or_else(|| {
             compressed_jpg_core::Error::Unsupported(
@@ -155,11 +160,34 @@ pub fn requantize(
             .iter()
             .map(|b| std::array::from_fn(|k| rescale(b[k], old[k], new[k])))
             .collect();
+        olds.push((old, new));
         components.push(Component {
             tq: slot as u8,
             blocks,
             ..c.clone()
         });
+    }
+    if lambda > 0.0 {
+        let own;
+        let rate = match rate {
+            Some(r) => r,
+            None => {
+                own = RateModel::from_blocks(
+                    components
+                        .iter()
+                        .enumerate()
+                        .flat_map(|(ci, c)| c.blocks.iter().map(move |b| (ci.min(1), *b))),
+                );
+                &own
+            }
+        };
+        for (ci, (c, src)) in components.iter_mut().zip(&img.components).enumerate() {
+            let (old, new) = &olds[ci];
+            for (b, s) in c.blocks.iter_mut().zip(&src.blocks) {
+                let x = std::array::from_fn(|k| s[k] as i32 * old[k] as i32);
+                *b = quantize_block(&x, new, b[0], rate, ci.min(1), lambda);
+            }
+        }
     }
     Ok(CoefImage {
         width: img.width,
@@ -167,6 +195,49 @@ pub fn requantize(
         components,
         qtables,
     })
+}
+
+/// Stichprobe für [`rate_model`]: jeder so vielte Block (ungerade, damit
+/// nicht immer dieselben Spalten gezählt werden).
+const RATE_STRIDE: usize = 7;
+
+/// Bitkosten-Modell für [`requantize`] mit `lambda > 0`: Symbolstatistik des
+/// ganzen Bildes bei gewöhnlichem Runden auf dieselben Tabellen. Probekacheln
+/// bekommen so dieselben Entscheidungen wie die Vollkodierung.
+pub fn rate_model(
+    img: &CoefImage,
+    set: TableSet,
+    luma_milli: u32,
+    chroma_milli: u32,
+) -> Result<RateModel, compressed_jpg_core::Error> {
+    let (luma, chroma) = tables::scaled(set, luma_milli, chroma_milli);
+    let mut pairs = Vec::with_capacity(img.components.len());
+    for (ci, c) in img.components.iter().enumerate() {
+        let old = img.qtables[c.tq as usize & 3].ok_or_else(|| {
+            compressed_jpg_core::Error::Unsupported(
+                "JPEG coefficients: missing quantization table".into(),
+            )
+        })?;
+        pairs.push((
+            old,
+            target_table(&old, if ci == 0 { &luma } else { &chroma }),
+        ));
+    }
+    Ok(RateModel::from_blocks(
+        img.components
+            .iter()
+            .zip(pairs)
+            .enumerate()
+            .flat_map(|(ci, (c, (old, new)))| {
+                // jeder RATE_STRIDE-te Block genügt für die Statistik
+                c.blocks.iter().step_by(RATE_STRIDE).map(move |b| {
+                    (
+                        ci.min(1),
+                        std::array::from_fn(|k| rescale(b[k], old[k], new[k])),
+                    )
+                })
+            }),
+    ))
 }
 
 #[cfg(test)]
@@ -224,8 +295,43 @@ mod tests {
     fn finer_target_keeps_everything() {
         let ci = decode(&camera(&sample(64, 48), Sampling::S420)).unwrap();
         // Skalierung 1 ‰ ergibt überall Tabellenwert 1 → nie feiner als alt
-        let rq = requantize(&ci, TableSet::MsSsim, 1, 1).unwrap();
+        let rq = requantize(&ci, TableSet::MsSsim, 1, 1, 0.0, None).unwrap();
         for (a, b) in ci.components.iter().zip(&rq.components) {
+            assert_eq!(a.blocks, b.blocks);
+        }
+    }
+
+    #[test]
+    fn trellis_saves_bits_and_shares_model_with_crops() {
+        let img = sample(128, 96);
+        let ci = decode(&camera(&img, Sampling::S420)).unwrap();
+        let plain = requantize(&ci, TableSet::MsSsim, 800, 800, 0.0, None).unwrap();
+        let model = rate_model(&ci, TableSet::MsSsim, 800, 800).unwrap();
+        let tr = requantize(&ci, TableSet::MsSsim, 800, 800, 0.1, Some(&model)).unwrap();
+        assert!(encode_baseline(&tr).unwrap().len() < encode_baseline(&plain).unwrap().len());
+        // nie betragsgrößer als gewöhnliches Runden, gleiches Vorzeichen, DC gleich
+        for (a, b) in plain.components.iter().zip(&tr.components) {
+            for (x, y) in a.blocks.iter().zip(&b.blocks) {
+                assert_eq!(x[0], y[0]);
+                for k in 1..64 {
+                    assert!(
+                        y[k].abs() <= x[k].abs() && (y[k] == 0 || y[k].signum() == x[k].signum())
+                    );
+                }
+            }
+        }
+        // Ausschnitt mit demselben Modell: Blöcke identisch mit dem ganzen Bild
+        let part = requantize(
+            &crop(&ci, 16, 16, 64, 48),
+            TableSet::MsSsim,
+            800,
+            800,
+            0.1,
+            Some(&model),
+        )
+        .unwrap();
+        let full = crop(&tr, 16, 16, 64, 48);
+        for (a, b) in part.components.iter().zip(&full.components) {
             assert_eq!(a.blocks, b.blocks);
         }
     }
@@ -236,7 +342,7 @@ mod tests {
             let img = sample(96, 80);
             let orig = camera(&img, s);
             let ci = decode(&orig).unwrap();
-            let rq = requantize(&ci, TableSet::MsSsim, 1500, 1500).unwrap();
+            let rq = requantize(&ci, TableSet::MsSsim, 1500, 1500, 0.0, None).unwrap();
             let out = encode_baseline(&rq).unwrap();
             assert!(out.len() < encode_baseline(&ci).unwrap().len());
             // Tabellen nie feiner als das Original

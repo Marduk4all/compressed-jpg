@@ -639,7 +639,7 @@ fn decode_scan(
 
 /// Optimale Huffman-Codelängen (≤ 16) nach Annex K.2 / libjpeg
 /// `jpeg_gen_optimal_table`. Liefert (Anzahl je Länge, Symbole nach Länge).
-fn optimal_table(freq: &[u32; 256]) -> ([u8; 16], Vec<u8>) {
+pub(crate) fn optimal_table(freq: &[u32; 256]) -> ([u8; 16], Vec<u8>) {
     let mut f = [0i64; 257];
     for (i, &x) in freq.iter().enumerate() {
         f[i] = x as i64;
@@ -727,7 +727,7 @@ fn optimal_table(freq: &[u32; 256]) -> ([u8; 16], Vec<u8>) {
 }
 
 /// Codes (Länge, Wert) je Symbol aus einer Tabelle.
-fn codes_of(counts: &[u8; 16], vals: &[u8]) -> [(u8, u16); 256] {
+pub(crate) fn codes_of(counts: &[u8; 16], vals: &[u8]) -> [(u8, u16); 256] {
     let mut out = [(0u8, 0u16); 256];
     let mut code = 0u16;
     let mut k = 0;
@@ -775,7 +775,7 @@ impl BitWriter {
     }
 }
 
-fn category(v: i32) -> u32 {
+pub(crate) fn category(v: i32) -> u32 {
     32 - v.unsigned_abs().leading_zeros()
 }
 

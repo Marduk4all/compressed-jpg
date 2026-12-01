@@ -80,6 +80,10 @@ fn default_true() -> bool {
     true
 }
 
+fn default_trellis() -> f64 {
+    0.1
+}
+
 fn default_chroma_ratios() -> Vec<f64> {
     vec![1.0]
 }
@@ -150,6 +154,11 @@ pub struct Config {
     /// Rechen-Threads je Datei (0 = alle Kerne).
     #[serde(default)]
     pub threads: usize,
+    /// Trellis-Quantisierung (nur JPEG-Eingaben): Gewicht λ der Bits gegen
+    /// den Fehler (Maß siehe `codec::trellis`). 0 = aus, gewöhnliches Runden. Fehlt der
+    /// Wert (Einstellungen aus älteren Versionen), gilt der Wert der Profile.
+    #[serde(default = "default_trellis")]
+    pub trellis: f64,
 }
 
 impl Config {
@@ -186,6 +195,9 @@ impl Config {
         if !(0.0..100.0).contains(&self.min_saving_percent) {
             return bad("min_saving_percent must be 0–100");
         }
+        if !(0.0..=10.0).contains(&self.trellis) {
+            return bad("trellis must be 0–10");
+        }
         Ok(())
     }
 }
@@ -216,6 +228,7 @@ impl Default for Config {
             quality_report: true,
             parallel_files: 2,
             threads: 0,
+            trellis: 0.1,
         }
     }
 }

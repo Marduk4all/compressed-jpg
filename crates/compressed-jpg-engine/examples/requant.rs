@@ -35,7 +35,7 @@ fn main() {
         };
         let a = coeff::encode_baseline(&coeff::decode(&encode_ycbcr(&ycc, &p).unwrap()).unwrap())
             .unwrap();
-        let rq = requant::requantize(&ci, TableSet::MsSsim, sc, sc).unwrap();
+        let rq = requant::requantize(&ci, TableSet::MsSsim, sc, sc, 0.0, None).unwrap();
         let b = coeff::encode_baseline(&rq).unwrap();
         for (name, bytes) in [("Pixel", &a), ("Requant", &b)] {
             let dec = compressed_jpg_io::load_bytes(bytes).unwrap().image;

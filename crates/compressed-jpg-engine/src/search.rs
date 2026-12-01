@@ -11,7 +11,8 @@
 
 use compressed_jpg_codec::chroma::to_ycbcr;
 use compressed_jpg_codec::coeff::{CoefImage, encode_baseline};
-use compressed_jpg_codec::requant::{crop as crop_coefs, mcu_size, requantize};
+use compressed_jpg_codec::requant::{crop as crop_coefs, mcu_size, rate_model, requantize};
+use compressed_jpg_codec::trellis::RateModel;
 use compressed_jpg_codec::{EncodeParams, Sampling, encode, encode_ycbcr, quality_to_scale};
 use compressed_jpg_core::{CancelToken, Config, Error, Image8};
 use compressed_jpg_metric::{
@@ -50,7 +51,9 @@ impl Source {
             Source::Coefs(c) => mcu_size(c),
         }
     }
-    fn encode(&self, p: &EncodeParams) -> Result<Vec<u8>, Error> {
+    /// `rate`: Bitkosten-Modell des ganzen Bildes ([`Source::rate`]); ohne
+    /// Modell wird gewöhnlich gerundet.
+    fn encode(&self, p: &EncodeParams, rate: Option<&Rate>) -> Result<Vec<u8>, Error> {
         match self {
             Source::Pixels(i) => encode_src(i, p),
             Source::Coefs(c) => encode_baseline(&requantize(
@@ -58,9 +61,29 @@ impl Source {
                 p.tables,
                 p.scale_milli,
                 p.chroma_scale_milli,
+                rate.map_or(0.0, |r| r.lambda),
+                rate.map(|r| &r.model),
             )?),
         }
     }
+    /// Bitkosten-Modell für die Trellis-Quantisierung bei diesen Tabellen,
+    /// aus dem ganzen Bild – Probekacheln und Vollkodierung entscheiden so
+    /// gleich. `None`, wenn Trellis aus ist oder der Weg es nicht kennt.
+    fn rate(&self, p: &EncodeParams, lambda: f64) -> Result<Option<Rate>, Error> {
+        match self {
+            Source::Coefs(c) if lambda > 0.0 => Ok(Some(Rate {
+                model: rate_model(c, p.tables, p.scale_milli, p.chroma_scale_milli)?,
+                lambda: lambda as f32,
+            })),
+            _ => Ok(None),
+        }
+    }
+}
+
+/// Trellis-Einstellung eines Kodierdurchgangs.
+struct Rate {
+    model: RateModel,
+    lambda: f32,
 }
 
 /// Probekachel: Ausschnitt mit Rand und die Lage der Kachel darin.
@@ -127,11 +150,16 @@ fn decode(bytes: &[u8]) -> Result<Image8, Error> {
 
 /// Urteil (mit Zuschlägen) über die Probekacheln und deren Gesamtgröße
 /// (Maß für die Dateigröße beim Vergleich der Chroma-Verhältnisse).
-fn probe(tiles: &[Probe], params: EncodeParams, color: bool) -> Result<Probed, Error> {
+fn probe(
+    tiles: &[Probe],
+    params: EncodeParams,
+    rate: Option<&Rate>,
+    color: bool,
+) -> Result<Probed, Error> {
     let res: Result<Vec<(f64, usize, Vec<f64>)>, Error> = tiles
         .par_iter()
         .map(|p| {
-            let bytes = p.enc.encode(&params)?;
+            let bytes = p.enc.encode(&params, rate)?;
             let dec = decode(&bytes)?;
             let de = if color {
                 block_de(&p.crop, &dec, p.inner)
@@ -184,6 +212,7 @@ struct RatioResult {
 /// Binärsuche der größten Luma-Skalierung, die auf den Probekacheln besteht.
 /// `hint`: Ergebnis eines anderen Farbverhältnisses als Startwert.
 fn search_ratio(
+    src: &Source,
     crops: &[Probe],
     cfg: &Config,
     params: &(dyn Fn(u32, f64) -> EncodeParams + Sync),
@@ -199,7 +228,9 @@ fn search_ratio(
         if cancel.is_cancelled() {
             return Err(Error::Cancelled);
         }
-        probe(crops, params(s, ratio), color)
+        let p = params(s, ratio);
+        let rate = src.rate(&p, cfg.trellis)?;
+        probe(crops, p, rate.as_ref(), color)
     };
     let unreachable = |bytes| RatioResult {
         ratio,
@@ -338,13 +369,13 @@ pub fn search(
     let anchor = (0..ratios.len())
         .min_by(|&a, &b| (ratios[a] - 1.0).abs().total_cmp(&(ratios[b] - 1.0).abs()))
         .unwrap_or(0);
-    let first = search_ratio(&crops, cfg, &params, ratios[anchor], None, cancel)?;
+    let first = search_ratio(&src, &crops, cfg, &params, ratios[anchor], None, cancel)?;
     let hint = first.reachable.then_some(first.scale);
     let mut others: Vec<Option<Result<RatioResult, Error>>> = ratios
         .par_iter()
         .enumerate()
         .map(|(k, &ratio)| {
-            (k != anchor).then(|| search_ratio(&crops, cfg, &params, ratio, hint, cancel))
+            (k != anchor).then(|| search_ratio(&src, &crops, cfg, &params, ratio, hint, cancel))
         })
         .collect();
     others[anchor] = Some(Ok(first));
@@ -375,7 +406,8 @@ pub fn search(
             progressive: cfg.progressive,
             ..params(scale, ratio)
         };
-        let bytes = src.encode(&p)?;
+        let rate = src.rate(&p, cfg.trellis)?;
+        let bytes = src.encode(&p, rate.as_ref())?;
         let dec = decode(&bytes)?;
         // Wahrnehmungsmaß, Farbabweichung und PSNR gleichzeitig
         let (scores, (color, psnr)) = rayon::join(
@@ -536,9 +568,9 @@ mod tests {
         let coefs =
             compressed_jpg_codec::coeff::decode(&encode_src(&ycc, &camera).unwrap()).unwrap();
         for src in [Source::Pixels(ycc), Source::Coefs(Box::new(coefs))] {
-            let full = decode(&src.encode(&p).unwrap()).unwrap();
+            let full = decode(&src.encode(&p, None).unwrap()).unwrap();
             let probe = make_probe(&img, &src, (128, 64, 64, 32), 0.0);
-            let part = decode(&probe.enc.encode(&p).unwrap()).unwrap();
+            let part = decode(&probe.enc.encode(&p, None).unwrap()).unwrap();
             let (x, y, w, h) = probe.inner;
             assert_eq!(full.crop(128, 64, 64, 32).data, part.crop(x, y, w, h).data);
         }
