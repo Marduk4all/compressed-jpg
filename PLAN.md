@@ -1,6 +1,6 @@
 # PLAN – Compressed JPG: wahrnehmungsgesteuerte JPEG-Optimierung in Rust
 
-Stand: 2026-11-30 · Status: **M0–M3 umgesetzt, v0.1.0 im Release-Workflow, M4a (verlustfreies Neuverpacken), M4b (progressiv aus Koeffizienten) und M4c (Neuquantisierung im DCT-Raum) umgesetzt; offen in M4: Trellis, Tabellen je Bild** · Es gilt das Framework: `/Volumes/2TB extern/Claude Projekte/Dokumentation/FRAMEWORK.md` (Referenzprojekt: Compressed PDF)
+Stand: 2026-12-01 · Status: **M0–M3 umgesetzt (v0.1.0), M4a (verlustfreies Neuverpacken), M4b (progressiv aus Koeffizienten) und M4c (Neuquantisierung im DCT-Raum) umgesetzt (v0.2.0); offen in M4: Trellis, Tabellen je Bild** · Es gilt das Framework: `/Volumes/2TB extern/Claude Projekte/Dokumentation/FRAMEWORK.md` (Referenzprojekt: Compressed PDF)
 
 Ziel: Bilder (JPEG, PNG, TIFF, WebP, …) als JPEG in **kleinstmöglicher Dateigröße** speichern, **ohne sichtbaren Detailverlust** und **ohne die Pixelmaße zu ändern** – vergleichbar mit JPEGmini. Desktop-App (egui) + Kommandozeile, offline, reines Rust.
 
