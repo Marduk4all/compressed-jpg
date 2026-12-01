@@ -154,7 +154,7 @@ pub struct Config {
     /// Rechen-Threads je Datei (0 = alle Kerne).
     #[serde(default)]
     pub threads: usize,
-    /// Trellis-Quantisierung (nur JPEG-Eingaben): Gewicht λ der Bits gegen
+    /// Trellis-Quantisierung: Gewicht λ der Bits gegen
     /// den Fehler (Maß siehe `codec::trellis`). 0 = aus, gewöhnliches Runden. Fehlt der
     /// Wert (Einstellungen aus älteren Versionen), gilt der Wert der Profile.
     #[serde(default = "default_trellis")]

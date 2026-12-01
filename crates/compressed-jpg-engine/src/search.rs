@@ -11,6 +11,7 @@
 
 use compressed_jpg_codec::chroma::to_ycbcr;
 use compressed_jpg_codec::coeff::{CoefImage, encode_baseline};
+use compressed_jpg_codec::fdct;
 use compressed_jpg_codec::requant::{crop as crop_coefs, mcu_size, rate_model, requantize};
 use compressed_jpg_codec::trellis::RateModel;
 use compressed_jpg_codec::{EncodeParams, Sampling, encode, encode_ycbcr, quality_to_scale};
@@ -30,8 +31,9 @@ const FINE_STEPS: usize = 2;
 /// Rand um jede Probekachel (Vielfaches der größten MCU).
 const MARGIN: usize = 16;
 
-/// Was kodiert wird: Pixel (YCbCr bei Farbbildern) oder – bei JPEG-Eingaben –
-/// die Koeffizienten des Originals, die neu quantisiert werden (M4c).
+/// Was kodiert wird: Pixel (YCbCr bei Farbbildern) oder Koeffizienten, die
+/// neu quantisiert werden – bei JPEG-Eingaben die des Originals (M4c), mit
+/// Trellis bei Pixel-Eingaben die eigene Vorwärts-DCT (`fdct`, M4d).
 enum Source {
     Pixels(Image8),
     Coefs(Box<CoefImage>),
@@ -339,8 +341,20 @@ pub fn search(
 ) -> Result<Candidate, Error> {
     let src = match coefs {
         Some(c) => Source::Coefs(Box::new(c)),
-        None if img.channels == 3 => Source::Pixels(to_ycbcr(img, sampling, restore_chroma)),
-        None => Source::Pixels(img.clone()),
+        None => {
+            let pixels = if img.channels == 3 {
+                to_ycbcr(img, sampling, restore_chroma)
+            } else {
+                img.clone()
+            };
+            if cfg.trellis > 0.0 {
+                // Trellis braucht die ungerundeten DCT-Werte: einmal selbst
+                // transformieren, danach wie bei JPEG-Eingaben (M4d).
+                Source::Coefs(Box::new(fdct::forward(&pixels, sampling)))
+            } else {
+                Source::Pixels(pixels)
+            }
+        }
     };
     let all = tile_grid(img.width, img.height, cfg.thresholds.tile_size as usize);
     let t = &cfg.thresholds;

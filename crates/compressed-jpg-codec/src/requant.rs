@@ -106,25 +106,94 @@ fn target_table(old: &[u16; 64], new_natural: &[u16; 64]) -> [u16; 64] {
     std::array::from_fn(|k| new[k].max(old[k]))
 }
 
-/// `c · q_alt / q_neu`, gerundet; genau halbe Werte zur Null hin. Der wahre
+/// Wunschwert in Achteln (`x8`) auf `q_neu` runden; genau halbe Werte zur
+/// Null hin. Bei JPEG-Eingaben ist `x8 = 8 · c · q_alt`: Der wahre
 /// Koeffizient liegt irgendwo in `(c ± ½) · q_alt` und ist laplaceverteilt,
 /// also eher näher an null – bei Gleichstand (häufig, z. B. `q_neu = 2·q_alt`)
-/// ist die kleinere Stufe die bessere Schätzung und spart Bits.
-fn rescale(c: i16, q_old: u16, q_new: u16) -> i16 {
-    if q_old == q_new {
-        return c;
+/// ist die kleinere Stufe die bessere Schätzung und spart Bits. Bei
+/// unveränderter Tabelle bleibt `c` exakt erhalten.
+fn round8(x8: i32, q_new: u16) -> i16 {
+    let den = 16 * q_new as i32;
+    let m = (2 * x8.abs() + 8 * q_new as i32 - 1) / den;
+    (if x8 < 0 { -m } else { m }) as i16
+}
+
+/// Runden wie jpeg-encoder (libjpeg `compute_reciprocal`): Division durch
+/// `8 · q` per Kehrwert mit Korrektur – rundet schon ab etwa 0,46 Stufen auf.
+/// Für DCT-Werte aus [`crate::fdct`], damit der Weg ohne Trellis dieselben
+/// Stufen liefert wie die Kodierung über Pixel (gemessen: genaues Runden bei
+/// 0,5 spart Bits, verliert bei SSIMULACRA2 aber mehr, PLAN.md „Stand M4d“).
+pub(crate) fn round_like_encoder(x8: i32, q: u16) -> i16 {
+    const SHIFT: u32 = 15;
+    let d = 8 * q as i32;
+    let (mut recip, mut corr) = ((1 << SHIFT) / d, d / 2);
+    let frac = (1 << SHIFT) % d;
+    if frac != 0 {
+        if frac <= corr {
+            corr += 1;
+        } else {
+            recip += 1;
+        }
     }
-    let num = (c as i32).abs() * q_old as i32;
-    let den = q_new as i32;
-    let m = (2 * num + den - 1) / (2 * den);
-    (if c < 0 { -m } else { m }) as i16
+    let m = ((x8.abs() + corr) * recip) >> SHIFT;
+    (if x8 < 0 { -m } else { m }) as i16
+}
+
+/// DCT-Werte aus [`crate::fdct`] (keine Tabellen) statt eines JPEGs?
+fn is_ideal(img: &CoefImage) -> bool {
+    img.qtables.iter().all(Option::is_none)
+}
+
+/// Rundung passend zur Herkunft der Werte.
+fn rounding(img: &CoefImage) -> fn(i32, u16) -> i16 {
+    if is_ideal(img) {
+        round_like_encoder
+    } else {
+        round8
+    }
+}
+
+/// Faktor auf Achtel und Zieltabelle einer Komponente.
+type Plan = ([i32; 64], [u16; 64]);
+
+/// Je Komponente: Faktor auf Achtel (`8 · q_alt`, bei DCT-Werten aus
+/// [`crate::fdct`] 1) und Zieltabelle (Zickzack; bei JPEG nie feiner als die
+/// alte). DCT-Werte erkennt man an fehlenden Tabellen.
+fn plan(
+    img: &CoefImage,
+    set: TableSet,
+    luma_milli: u32,
+    chroma_milli: u32,
+) -> Result<Vec<Plan>, compressed_jpg_core::Error> {
+    let (luma, chroma) = tables::scaled(set, luma_milli, chroma_milli);
+    let ideal = is_ideal(img);
+    img.components
+        .iter()
+        .enumerate()
+        .map(|(ci, c)| {
+            let base = if ci == 0 { &luma } else { &chroma };
+            if ideal {
+                return Ok(([1; 64], to_zigzag(base)));
+            }
+            let old = img.qtables[c.tq as usize & 3].ok_or_else(|| {
+                compressed_jpg_core::Error::Unsupported(
+                    "JPEG coefficients: missing quantization table".into(),
+                )
+            })?;
+            Ok((
+                std::array::from_fn(|k| 8 * old[k] as i32),
+                target_table(&old, base),
+            ))
+        })
+        .collect()
 }
 
 /// Koeffizienten auf die Tabellen `set` (Luma `luma_milli`, Farbe
 /// `chroma_milli`, wie [`tables::scaled`]) umrechnen. Erste Komponente =
 /// Helligkeit, übrige = Farbe. Komponenten mit gleicher Ziel-Tabelle teilen
-/// sich einen Tabellenplatz. `lambda > 0`: Wechselkoeffizienten per
-/// [`trellis`] wählen statt runden (Wunschwert = alte Stufe · alte Tabelle).
+/// sich einen Tabellenplatz. `img` ist ein JPEG ([`crate::coeff::decode`])
+/// oder – ohne Tabellen – DCT-Werte in Achteln aus [`crate::fdct::forward`].
+/// `lambda > 0`: Wechselkoeffizienten per [`trellis`] wählen statt runden.
 pub fn requantize(
     img: &CoefImage,
     set: TableSet,
@@ -133,34 +202,27 @@ pub fn requantize(
     lambda: f32,
     rate: Option<&RateModel>,
 ) -> Result<CoefImage, compressed_jpg_core::Error> {
-    let (luma, chroma) = tables::scaled(set, luma_milli, chroma_milli);
+    let plan = plan(img, set, luma_milli, chroma_milli)?;
+    let round = rounding(img);
     let mut qtables: [Option<[u16; 64]>; 4] = [None; 4];
     let mut components = Vec::with_capacity(img.components.len());
-    let mut olds = Vec::with_capacity(img.components.len());
-    for (ci, c) in img.components.iter().enumerate() {
-        let old = img.qtables[c.tq as usize & 3].ok_or_else(|| {
-            compressed_jpg_core::Error::Unsupported(
-                "JPEG coefficients: missing quantization table".into(),
-            )
-        })?;
-        let new = target_table(&old, if ci == 0 { &luma } else { &chroma });
+    for (c, (mult, new)) in img.components.iter().zip(&plan) {
         // Platz suchen: gleiche Tabelle schon vergeben, sonst nächster freier
-        let slot = match qtables.iter().position(|t| *t == Some(new)) {
+        let slot = match qtables.iter().position(|t| *t == Some(*new)) {
             Some(s) => s,
             None => {
                 let s = qtables.iter().position(Option::is_none).ok_or_else(|| {
                     compressed_jpg_core::Error::Unsupported("too many components".into())
                 })?;
-                qtables[s] = Some(new);
+                qtables[s] = Some(*new);
                 s
             }
         };
         let blocks = c
             .blocks
             .iter()
-            .map(|b| std::array::from_fn(|k| rescale(b[k], old[k], new[k])))
+            .map(|b| std::array::from_fn(|k| round(b[k] as i32 * mult[k], new[k])))
             .collect();
-        olds.push((old, new));
         components.push(Component {
             tq: slot as u8,
             blocks,
@@ -181,11 +243,12 @@ pub fn requantize(
                 &own
             }
         };
+        let ideal = is_ideal(img);
         for (ci, (c, src)) in components.iter_mut().zip(&img.components).enumerate() {
-            let (old, new) = &olds[ci];
+            let (mult, new) = &plan[ci];
             for (b, s) in c.blocks.iter_mut().zip(&src.blocks) {
-                let x = std::array::from_fn(|k| s[k] as i32 * old[k] as i32);
-                *b = quantize_block(&x, new, b[0], rate, ci.min(1), lambda);
+                let x8 = std::array::from_fn(|k| s[k] as i32 * mult[k]);
+                *b = quantize_block(&x8, new, b[0], rate, ci.min(1), lambda, ideal);
             }
         }
     }
@@ -210,30 +273,19 @@ pub fn rate_model(
     luma_milli: u32,
     chroma_milli: u32,
 ) -> Result<RateModel, compressed_jpg_core::Error> {
-    let (luma, chroma) = tables::scaled(set, luma_milli, chroma_milli);
-    let mut pairs = Vec::with_capacity(img.components.len());
-    for (ci, c) in img.components.iter().enumerate() {
-        let old = img.qtables[c.tq as usize & 3].ok_or_else(|| {
-            compressed_jpg_core::Error::Unsupported(
-                "JPEG coefficients: missing quantization table".into(),
-            )
-        })?;
-        pairs.push((
-            old,
-            target_table(&old, if ci == 0 { &luma } else { &chroma }),
-        ));
-    }
+    let plan = plan(img, set, luma_milli, chroma_milli)?;
+    let round = rounding(img);
     Ok(RateModel::from_blocks(
         img.components
             .iter()
-            .zip(pairs)
+            .zip(plan)
             .enumerate()
-            .flat_map(|(ci, (c, (old, new)))| {
+            .flat_map(|(ci, (c, (mult, new)))| {
                 // jeder RATE_STRIDE-te Block genügt für die Statistik
                 c.blocks.iter().step_by(RATE_STRIDE).map(move |b| {
                     (
                         ci.min(1),
-                        std::array::from_fn(|k| rescale(b[k], old[k], new[k])),
+                        std::array::from_fn(|k| round(b[k] as i32 * mult[k], new[k])),
                     )
                 })
             }),
@@ -283,6 +335,7 @@ mod tests {
 
     #[test]
     fn rescale_rounds_symmetrically() {
+        let rescale = |c: i16, qo: u16, qn: u16| round8(8 * c as i32 * qo as i32, qn);
         assert_eq!(rescale(5, 2, 4), 2); // 2,5 → 2 (zur Null)
         assert_eq!(rescale(-5, 2, 4), -2);
         assert_eq!(rescale(7, 2, 4), 3); // 3,5 → 3

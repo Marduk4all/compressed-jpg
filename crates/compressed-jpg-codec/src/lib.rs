@@ -10,6 +10,7 @@ use jpeg_encoder::{
 
 pub mod chroma;
 pub mod coeff;
+pub mod fdct;
 pub mod requant;
 pub mod tables;
 pub mod trellis;

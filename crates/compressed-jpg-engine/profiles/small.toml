@@ -16,9 +16,9 @@ quality_min = 30
 quality_max = 95
 subsampling = "auto"
 tables = "ms-ssim"
-# Trellis-Quantisierung (M4d, nur JPEG-Eingaben über die Koeffizienten):
-# Gewicht der Bits gegen den Fehler; am Korpus −2 bis −3,5 % bei gleichen
-# Schwellen (PLAN.md, „Stand M4d“). 0 = aus.
+# Trellis-Quantisierung (M4d): Gewicht der Bits gegen den Fehler; am Korpus
+# −2 bis −3,5 % (JPEG-Eingaben), −2,6 % (PNG/TIFF) bei gleichen Schwellen
+# (PLAN.md, „Stand M4d“). 0 = aus.
 trellis = 0.1
 min_saving_percent = 3.0
 progressive = true

@@ -15,6 +15,11 @@
 //! Der Gleichanteil bleibt unberührt.
 
 use crate::coeff::{category, codes_of, optimal_table};
+use crate::requant::round_like_encoder;
+
+fn requant_round(a: i32, q: u16) -> i32 {
+    round_like_encoder(a, q) as i32
+}
 
 /// Codelängen der AC-Symbole (Lauf << 4 | Größe) je Tabellenklasse.
 #[derive(Debug, Clone)]
@@ -67,11 +72,12 @@ impl RateModel {
     }
 }
 
-/// Wählt die Stufen eines Blocks. `x`: Wunschwerte in DCT-Einheiten
-/// (Zickzack, z. B. `alt · q_alt`), `q`: Zieltabelle (Zickzack), `dc`: schon
+/// Wählt die Stufen eines Blocks. `x`: Wunschwerte in Achteln der
+/// DCT-Einheit (Zickzack, z. B. `8 · alt · q_alt`), `q`: Zieltabelle (Zickzack), `dc`: schon
 /// gewählte Stufe des Gleichanteils, `class` wie bei [`RateModel`].
-/// `lambda = 0` ergibt gewöhnliches Runden (Gleichstand zur Null hin, wie
-/// `requant::rescale`).
+/// `lambda = 0` ergibt gewöhnliches Runden wie `requant`: bei JPEG-Werten
+/// Gleichstand zur Null hin, bei DCT-Werten aus Pixeln (`ideal`) wie
+/// jpeg-encoder.
 pub fn quantize_block(
     x: &[i32; 64],
     q: &[u16; 64],
@@ -79,6 +85,7 @@ pub fn quantize_block(
     rate: &RateModel,
     class: usize,
     lambda: f32,
+    ideal: bool,
 ) -> [i16; 64] {
     let len = &rate.len[class.min(1)];
     let mut out = [0i16; 64];
@@ -93,11 +100,16 @@ pub fn quantize_block(
     // fallen als feine, tiefe – gemessen am Korpus besser als der Fehler in
     // Stufen (q, kein Gewinn) oder in Pixeln (konstant, viel schlechter).
     let qm = (q[1..].iter().map(|&v| (v as f32) * (v as f32)).sum::<f32>() / 63.0).sqrt();
-    let norm: [f32; 64] = std::array::from_fn(|k| (q[k] as f32) * (q[k] as f32) / qm);
+    let norm: [f32; 64] = std::array::from_fn(|k| 8.0 * (q[k] as f32) * (q[k] as f32) / qm);
     for k in 1..64 {
-        let qk = q[k] as i32;
+        let qk = 8 * q[k] as i32;
         a[k] = x[k].abs();
-        l0[k] = (2 * a[k] + qk - 1) / (2 * qk);
+        // gewöhnliche Stufe wie bei `requant` (dort begründet)
+        l0[k] = if ideal {
+            requant_round(a[k], q[k])
+        } else {
+            (2 * a[k] + qk - 1) / (2 * qk)
+        };
         let e = a[k] as f32 / norm[k];
         zero[k] = zero[k - 1] + e * e;
     }
@@ -108,7 +120,7 @@ pub fn quantize_block(
         return out;
     }
     let err = |k: usize, l: i32| {
-        let e = (a[k] - l * q[k] as i32) as f32 / norm[k];
+        let e = (a[k] - l * 8 * q[k] as i32) as f32 / norm[k];
         e * e
     };
     // best[i]: kleinste Kosten für 1..=i mit Position i als letzter von null
@@ -182,7 +194,7 @@ mod tests {
     fn lambda_zero_is_plain_rounding() {
         let q = [10u16; 64];
         let x: [i32; 64] = std::array::from_fn(|k| (k as i32 * 7) - 200);
-        let out = quantize_block(&x, &q, 3, &model(), 0, 0.0);
+        let out = quantize_block(&x.map(|v| 8 * v), &q, 3, &model(), 0, 0.0, false);
         assert_eq!(out[0], 3);
         for k in 1..64 {
             let a = x[k].abs();
@@ -195,8 +207,8 @@ mod tests {
     fn never_larger_than_rounding_and_same_sign() {
         let q: [u16; 64] = std::array::from_fn(|k| 4 + k as u16);
         let x: [i32; 64] = std::array::from_fn(|k| ((k as i32 * 37) % 90) - 45);
-        let r = quantize_block(&x, &q, 0, &model(), 0, 0.0);
-        let t = quantize_block(&x, &q, 0, &model(), 0, 0.5);
+        let r = quantize_block(&x.map(|v| 8 * v), &q, 0, &model(), 0, 0.0, false);
+        let t = quantize_block(&x.map(|v| 8 * v), &q, 0, &model(), 0, 0.5, false);
         for k in 1..64 {
             assert!(t[k].abs() <= r[k].abs(), "k {k}");
             assert!(t[k] == 0 || t[k].signum() == r[k].signum());
@@ -212,10 +224,10 @@ mod tests {
         let mut x = [0i32; 64];
         x[1] = 160; // 10 Stufen, bleibt
         x[50] = 9; // knapp über ½ Stufe, kostet Lauf + Symbol
-        let t = quantize_block(&x, &q, 0, &model(), 0, 0.05);
+        let t = quantize_block(&x.map(|v| 8 * v), &q, 0, &model(), 0, 0.05, false);
         assert_eq!(t[1], 10);
         assert_eq!(t[50], 0);
-        let r = quantize_block(&x, &q, 0, &model(), 0, 0.0);
+        let r = quantize_block(&x.map(|v| 8 * v), &q, 0, &model(), 0, 0.0, false);
         assert_eq!(r[50], 1);
     }
 
@@ -229,7 +241,7 @@ mod tests {
                 0
             }
         });
-        let t = quantize_block(&x, &q, 0, &model(), 0, 0.001);
+        let t = quantize_block(&x.map(|v| 8 * v), &q, 0, &model(), 0, 0.001, false);
         for k in 1..64 {
             assert_eq!(t[k] as i32, x[k] / 8, "k {k}");
         }
