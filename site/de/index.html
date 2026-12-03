@@ -3,6 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
+  <script>try { if (/[?&]lang=de/.test(location.search)) localStorage.setItem('lang', 'de'); } catch (e) {}</script>
   <title>Compressed JPG – kleinere Fotos ohne sichtbaren Verlust, kostenlos und offline</title>
   <meta name="description" content="Kostenlose Open-Source-App: Fotos oft etwa halb so groß ohne sichtbaren Unterschied, gleiche Pixelmaße, Metadaten und Farbprofil bleiben. Offline für macOS, Windows, Linux.">
   <meta name="keywords" content="JPEG komprimieren, Fotos verkleinern, JPG optimieren, Bildgröße reduzieren ohne Qualitätsverlust, JPEG verlustfrei optimieren, Bilder stapelweise komprimieren, offline, Open Source">
@@ -85,181 +86,175 @@
 <body>
 <a class="skip" href="#main">Zum Inhalt springen</a>
 
-<header class="hero">
+<header class="top">
   <div class="wrap">
+    <a class="brand" href="./"><img src="../images/icon-256.png" alt="" width="72" height="72"><span>Compressed JPG <small><span class="dash">– </span>Intelligente JPEG-Optimierung</small></span></a>
     <nav aria-label="Hauptmenü">
-      <a class="brand" href="./"><img src="../images/icon-256.png" alt="" width="72" height="72"> Compressed JPG</a>
-      <div class="links">
-        <a href="#difference">Vergleich</a>
-        <a href="#features">Funktionen</a>
-        <a href="#start">Loslegen</a>
-        <a href="#faq">FAQ</a>
-        <div class="more">
-          <button type="button" aria-expanded="false" aria-controls="more-menu">Weitere Projekte <span aria-hidden="true">▾</span></button>
-          <ul id="more-menu" class="more-menu" aria-label="Projekte desselben Autors">
-            <li><a href="https://marduk4all.github.io/leveled-audio/de/" hreflang="de"><img src="https://marduk4all.github.io/leveled-audio/images/icon-256.png" alt="" width="36" height="36" loading="lazy"><span><strong>Leveled Audio</strong><small>Sprecher angleichen, Rauschen mindern, Lautheit treffen</small></span></a></li>
-            <li><a href="https://marduk4all.github.io/ducked-audio/de/" hreflang="de"><img src="https://marduk4all.github.io/ducked-audio/images/icon-256.png" alt="" width="36" height="36" loading="lazy"><span><strong>Ducked Audio</strong><small>Musik automatisch unter Sprache absenken</small></span></a></li>
-            <li><a href="https://marduk4all.github.io/compressed-pdf/de/" hreflang="de"><img src="https://marduk4all.github.io/compressed-pdf/images/icon-256.png" alt="" width="36" height="36" loading="lazy"><span><strong>Compressed PDF</strong><small>Gescannte PDFs verkleinern, Text bleibt scharf</small></span></a></li>
-            <li><span class="current" aria-current="page"><img src="../images/icon-256.png" alt="" width="36" height="36" loading="lazy"><span><strong>Compressed JPG</strong><small>Kleinere Fotos ohne sichtbaren Verlust</small></span><em>diese Seite</em></span></li>
-            <li class="all"><a href="https://github.com/Marduk4all?tab=repositories">Alle Projekte auf GitHub →</a></li>
-          </ul>
-        </div>
-        <a href="https://github.com/Marduk4all/compressed-jpg">GitHub</a>
-        <a href="../" hreflang="en" lang="en">English</a>
-      </div>
-    </nav>
-    <div class="hero-grid">
-      <div>
-        <h1>Kleinere Fotos. Gleiches Bild.</h1>
-        <p class="lead">Compressed JPG findet für jedes einzelne Foto die passende Kompression: Es kodiert jedes Bild mehrfach, vergleicht jeden Versuch mit dem Original – Detail für Detail und Farbe für Farbe – und behält die kleinste Datei, die man vom Original nicht unterscheiden kann. Kamerafotos werden oft etwa halb so groß. Ganze Stapel auf einmal, auf dem eigenen Rechner, kostenlos.</p>
-        <p class="alt">Intelligente, wahrnehmungsgesteuerte JPEG-Optimierung – nicht einfach eine niedrigere Qualitätsstufe.</p>
-        <ul class="chips" aria-label="Gemacht für">
-          <li>Fotosammlungen</li><li>Websites</li><li>E-Mail</li><li>Cloud-Speicher</li><li>Backups</li>
+      <a href="#stufen">Verfahren</a>
+      <a href="#start">Download</a>
+      <a href="#faq">Fragen</a>
+      <details class="more">
+        <summary>Weitere Projekte</summary>
+        <ul>
+          <li><a href="https://marduk4all.github.io/leveled-audio/de/"><img src="https://marduk4all.github.io/leveled-audio/images/icon-256.png" alt="" width="36" height="36" loading="lazy"><span><strong>Leveled Audio</strong><small>Sprecher angleichen, Lautheit treffen</small></span></a></li>
+          <li><a href="https://marduk4all.github.io/ducked-audio/de/"><img src="https://marduk4all.github.io/ducked-audio/images/icon-256.png" alt="" width="36" height="36" loading="lazy"><span><strong>Ducked Audio</strong><small>Musik unter Sprache absenken</small></span></a></li>
+          <li><a href="https://marduk4all.github.io/compressed-pdf/de/"><img src="https://marduk4all.github.io/compressed-pdf/images/icon-256.png" alt="" width="36" height="36" loading="lazy"><span><strong>Compressed PDF</strong><small>Gescannte PDFs verkleinern, Text bleibt scharf</small></span></a></li>
+          <li><span aria-current="page"><img src="../images/icon-256.png" alt="" width="36" height="36" loading="lazy"><span><strong>Compressed JPG</strong><small>diese Seite</small></span></span></li>
+          <li><a href="https://github.com/Marduk4all?tab=repositories">Alle Projekte auf GitHub →</a></li>
         </ul>
-        <div class="cta">
-          <a class="button primary" href="https://github.com/Marduk4all/compressed-jpg/releases/latest">Kostenlos herunterladen</a>
-          <a class="button ghost" href="https://github.com/Marduk4all/compressed-jpg">Auf GitHub ansehen</a>
-        </div>
-        <p class="small">macOS (Apple Silicon &amp; Intel) · Windows (x64 &amp; ARM) · Linux · Open Source (MIT / Apache-2.0) · kein Konto, kein Hochladen</p>
-      </div>
-      <div class="hero-shot">
-        <img src="../images/gui-result-de.png" width="1360" height="1496"
-             alt="Die Desktop-App Compressed JPG: Ablagefläche, Profilauswahl und eine Liste komprimierter Fotos mit Größe vorher und nachher, Farbabweichung und PSNR mit Ampel">
-      </div>
-    </div>
+      </details>
+      <a href="https://github.com/Marduk4all/compressed-jpg">GitHub</a>
+      <a href="../?lang=en" hreflang="en" lang="en">English</a>
+    </nav>
   </div>
-  <svg class="hero-wave" viewBox="0 0 1440 80" preserveAspectRatio="none" aria-hidden="true" focusable="false"><path d="M0 50 C 240 10 480 80 720 44 S 1200 10 1440 40 L1440 80 L0 80 Z"/></svg>
 </header>
 
-<main id="main" class="wrap">
+<main id="main">
 
-  <section id="difference" aria-labelledby="h-diff">
-    <h2 id="h-diff">Gleiches Bild. Ein Drittel der Größe.</h2>
-    <p class="intro">Ein Foto, wie es aus der Kamera kommt (6 Megapixel, JPEG-Qualität 95, 1,79 MB), mit dem Profil <code>standard</code> auf 874 KB verkleinert. Ausschnitte 1:1 – und der Unterschied zwischen beiden, achtfach verstärkt.</p>
-    <figure class="comparison-shot">
-      <img src="../images/comparison-de.png" width="1472" height="1086" loading="lazy"
-           alt="Drei Spalten im Maßstab 1:1: der Original-Ausschnitt einer roten Scheune und eines Wolkenhimmels, dieselben Ausschnitte nach Compressed JPG, die gleich aussehen, und der achtfach verstärkte Unterschied, der nur feines graues Rauschen zeigt">
-    </figure>
-    <div class="stats">
-      <div class="stat"><strong>−52 %</strong><span>beim Beispielfoto (1,79 MB → 874 KB)</span></div>
-      <div class="stat"><strong>−44 %</strong><span>bei 19 echten Kamera-JPEGs zusammen: 155 MB → 87 MB</span></div>
-      <div class="stat"><strong>0,6</strong><span>Farbabweichung (ΔE 2000, 99-%-Quantil) – unter der Merklichkeitsschwelle von etwa 2,3</span></div>
+<section class="intro" aria-labelledby="h1">
+  <div class="claim">
+    <h1 id="h1">
+      <span class="from">1,79&#8239;MB<span class="vh"> werden zu </span></span>
+      <span class="to">874&#8239;KB</span>
+    </h1>
+    <p class="say">Hier wird nicht einfach die Qualität heruntergestellt. Intelligente Algorithmen untersuchen jedes Foto und finden die Kompression, die man nicht sieht.</p>
+    <p>Pixelmaße, Metadaten und Farbprofil bleiben. Compressed JPG verkleinert Fotos auf deinem eigenen Rechner, viele auf einmal, ohne Konto und ohne Upload.</p>
+    <p class="go">
+      <a class="btn" href="https://github.com/Marduk4all/compressed-jpg/releases/latest">Kostenlos herunterladen</a>
+      <a class="plain" href="https://github.com/Marduk4all/compressed-jpg">Quellcode ansehen</a>
+    </p>
+    <p class="fine">macOS · Windows · Linux · MIT oder Apache-2.0</p>
+  </div>
+
+  <div class="bench" aria-labelledby="bench-h">
+    <h2 id="bench-h">Prüf selbst nach</h2>
+    <div class="pick" role="group" aria-label="Ausschnitt wählen">
+      <button type="button" data-crop="barn" aria-pressed="true">Scheune</button>
+      <button type="button" data-crop="sky" aria-pressed="false">Himmel</button>
     </div>
+    <figure class="loupe" id="loupe">
+      <img id="img-right" src="../images/barn-standard.png" width="440" height="330" alt="Ausschnitt, komprimiert mit Compressed JPG">
+      <img id="img-left" src="../images/barn-original.png" width="440" height="330" alt="Derselbe Ausschnitt zum Vergleich">
+      <span class="cut" aria-hidden="true"></span>
+      <span class="lab l" id="lab-left">Original · 1,79 MB</span>
+      <span class="lab r">Compressed JPG · 874 KB</span>
+      <input type="range" id="split" min="0" max="100" value="50" aria-label="Trennlinie zwischen den beiden Fassungen verschieben">
+    </figure>
+    <div class="versus">
+      <span>Links zeigen:</span>
+      <label><input type="radio" name="left" value="original" checked> Originalfoto</label>
+      <label><input type="radio" name="left" value="diff"> Unterschied, 8-fach verstärkt</label>
+    </div>
+  </div>
+</section>
+
+<section class="row" aria-labelledby="h-size">
+  <div class="head">
+    <h2 id="h-size">Maßstäblich</h2>
+    <p>Ein 6-Megapixel-Foto, wie es aus der Kamera kommt. Die Balkenlängen entsprechen den Dateigrößen.</p>
+  </div>
+  <div class="body">
+    <dl class="bars">
+      <div><dt>Aus der Kamera (JPEG-Qualität 95)</dt><dd><i style="width:calc((100% - 150px) * 1)"></i><b>1,79 MB</b></dd></div>
+      <div class="us"><dt>Compressed JPG, standard</dt><dd><i style="width:calc((100% - 150px) * 0.4775)"></i><b>874 KB</b></dd></div>
+    </dl>
+    <p>Bei 19 echten Kamera-JPEGs wurden aus zusammen 155 MB noch 87 MB. Wie stark ein Foto schrumpft, hängt von Motiv und Kamera ab. Ist nichts zu gewinnen, wird nichts geschrieben.</p>
     <ul class="downloads" aria-label="Selbst ausprobieren">
       <li><a href="../sample/sample-photo.jpg">Beispielfoto (JPEG, 1,79 MB)</a></li>
       <li><a href="../sample/sample-photo_c.jpg">Ergebnis von Compressed JPG (874 KB)</a></li>
     </ul>
     <p class="note">Das Beispiel ist ein erzeugtes, fiktives Foto. Wie stark ein Foto schrumpft, hängt vom Motiv und von der Kamera ab: JPEGs direkt aus der Kamera verlieren meist 40–75 %, schon optimierte Bilder weniger – und wenn nichts zu gewinnen ist, wird nichts geschrieben.</p>
-  </section>
+  </div>
+</section>
 
-  <section id="why" class="personal" aria-labelledby="h-why">
-    <h2 id="h-why">Von den Machern von Compressed PDF</h2>
-    <p>Compressed JPG ist das Gegenstück zu <a href="https://marduk4all.github.io/compressed-pdf/de/">Compressed PDF</a> für Fotos und gehört zur Familie von <a href="https://marduk4all.github.io/leveled-audio/de/">Leveled Audio</a> und <a href="https://marduk4all.github.io/ducked-audio/de/">Ducked Audio</a>. Gleiche Idee, gleiches Aussehen: ein kleines Programm, das auf dem eigenen Rechner läuft, viele Dateien auf einmal nimmt, seine Einstellungen erklärt und nichts kostet.</p>
-    <p>Seine Schwellen wurden an echten Fotos abgestimmt – mit einem eingebauten Bewertungswerkzeug, das für jedes Bild Größe, wahrgenommene Qualität und Farbtreue misst. Wenn ein Foto nicht gut aussieht, <a href="https://github.com/Marduk4all/compressed-jpg/discussions">freue ich mich über Rückmeldung</a> – teile aber nie Fotos anderer Menschen ohne deren Einverständnis.</p>
-  </section>
-
-  <section aria-labelledby="h-how">
-    <h2 id="h-how">So funktioniert es</h2>
-    <p class="intro">Eine feste JPEG-Qualität ist ein Kompromiss: zu stark für ein Porträt mit glatter Haut, verschwenderisch für eine detailreiche Landschaft. Compressed JPG entscheidet je Foto.</p>
-    <div class="layers">
-      <div class="card"><h3>1. Ausprobieren</h3><p>Das Foto wird in vielen Qualitätsstufen kodiert – erst auf repräsentativen Probekacheln, dann als Ganzes. JPEGs werden direkt auf ihren DCT-Koeffizienten neu quantisiert, ohne doppeltes Dekodieren.</p></div>
-      <div class="card"><h3>2. Vergleichen</h3><p>Jeder Versuch wird Kachel für Kachel mit SSIMULACRA2 gegen das Original geprüft, einem Maß nach dem Vorbild des menschlichen Sehens. Glatte Flächen wie Himmel oder Haut müssen noch näher dran sein, und eine eigene Prüfung hält die Farben genau (ΔE 2000).</p></div>
-      <div class="card"><h3>3. Das Kleinste behalten</h3><p>Die kleinste Datei, die alle Prüfungen besteht, gewinnt und wird optimiert progressiv geschrieben. Sie ist nie größer als das Original – sonst wird nichts geschrieben.</p></div>
+<section class="layersec" id="stufen" aria-labelledby="h-lay">
+  <div class="row">
+    <div class="head">
+      <h2 id="h-lay">Ein Foto, vier Profile</h2>
+      <p>Wähle ein Profil. Du siehst das Ergebnis und alles, was sich geändert hat, achtfach verstärkt. Glattes Grau heißt identisch.</p>
+      <ol class="legend">
+        <li><strong>Ausprobieren</strong>Das Foto wird in vielen Qualitätsstufen kodiert, erst auf Probekacheln, dann als Ganzes.</li>
+        <li><strong>Vergleichen</strong>Jeder Versuch wird Kachel für Kachel mit SSIMULACRA2 geprüft, einem Maß nach dem Vorbild des Sehens. Eine eigene Prüfung hält die Farben genau.</li>
+        <li><strong>Das Kleinste behalten</strong>Die kleinste Datei, die besteht, gewinnt. Sie ist nie größer als das Original.</li>
+      </ol>
     </div>
-  </section>
-
-  <section id="use-cases" aria-labelledby="h-use">
-    <h2 id="h-use">Einsatzbereiche</h2>
-    <div class="cards">
-      <article class="card"><span class="emoji" aria-hidden="true">🗂</span><h3>Fotosammlungen</h3><ul><li>Jahre an Kamerafotos auf einem Bruchteil des Platzes.</li><li>Ganze Ordner auf einmal, Originale unverändert.</li></ul></article>
-      <article class="card"><span class="emoji" aria-hidden="true">🌐</span><h3>Websites &amp; Shops</h3><ul><li>Schnellere Seiten ohne sichtbar schlechtere Bilder.</li><li>Gleiche Pixelmaße, das Layout bleibt.</li></ul></article>
-      <article class="card"><span class="emoji" aria-hidden="true">✉️</span><h3>E-Mail &amp; Teilen</h3><ul><li>Mehr Fotos unter der Anhangsgrenze.</li><li>Metadaten bleiben – oder per Klick entfernt.</li></ul></article>
-      <article class="card"><span class="emoji" aria-hidden="true">☁️</span><h3>Cloud &amp; Backups</h3><ul><li>Weniger Speicher zu bezahlen und hochzuladen.</li><li>Kommandozeile für Skripte und geplante Aufgaben.</li></ul></article>
+    <div class="body">
+      <div class="pick prof" role="group" aria-label="Profil wählen">
+        <button type="button" data-prof="lossless" aria-pressed="false">lossless</button>
+        <button type="button" data-prof="best" aria-pressed="false">best</button>
+        <button type="button" data-prof="standard" aria-pressed="true">standard</button>
+        <button type="button" data-prof="small" aria-pressed="false">small</button>
+      </div>
+      <div class="pair">
+        <figure><img id="p-img" src="../images/barn-standard.png" width="440" height="330" alt="Ergebnis des gewählten Profils"><figcaption>Ergebnis</figcaption></figure>
+        <figure><img id="p-diff" src="../images/barn-standard-diff.png" width="440" height="330" alt="Unterschied zum Original, achtfach verstärkt"><figcaption>Unterschied ×8</figcaption></figure>
+      </div>
+      <dl class="readout" aria-live="polite">
+        <div><dt>Dateigröße</dt><dd id="r-size">874 KB</dd></div>
+        <div><dt>Gespart</dt><dd id="r-save">52 %</dd></div>
+        <div><dt>SSIMULACRA2</dt><dd id="r-ssim">85,4</dd></div>
+        <div><dt>Farbe ΔE, 99 %</dt><dd id="r-de">0,08</dd></div>
+      </dl>
     </div>
-  </section>
+  </div>
+</section>
 
-  <section id="features" aria-labelledby="h-feat">
-    <h2 id="h-feat">Was es kann</h2>
-    <div class="cards">
-      <div class="card"><h3>Qualität je Foto</h3><p>Sucht die stärkste Kompression, die jedes Foto verträgt – gemessen, nicht geschätzt. Die Farbauflösung wird eigens gewählt.</p></div>
-      <div class="card"><h3>Sonst ändert sich nichts</h3><p>Gleiche Pixelmaße, nie gedreht. EXIF, XMP, IPTC und Farbprofil bleiben. Auf Wunsch Metadaten entfernen (Farbprofil und Ausrichtung bleiben).</p></div>
-      <div class="card"><h3>Qualitätskontrolle</h3><p>Farbabweichung (ΔE) und PSNR für jedes Ergebnis, mit grüner, gelber oder roter Ampel – und eine Vorher-Nachher-Ansicht zum Selbst-Hinsehen.</p></div>
-      <div class="card"><h3>Verlustfrei</h3><p>Das Profil <code>lossless</code> verpackt JPEGs nur neu: Pixel für Pixel identisch, meist 5–10 % kleiner.</p></div>
-      <div class="card"><h3>Ziehen &amp; Ablegen</h3><p>Fotos oder Ordner auf das Fenster oder das Programmsymbol ziehen. Ergebnisse landen im Unterordner <code>Compressed JPG</code> als <code>&lt;Name&gt;_c.jpg</code> – Originale werden nie überschrieben.</p></div>
-      <div class="card"><h3>Viele Formate</h3><p>JPEG, PNG, TIFF, WebP, GIF und BMP. Heraus kommt immer ein Standard-JPEG, das jedes Programm öffnet.</p></div>
-      <div class="card"><h3>Reines Rust, offline</h3><p>Ein Programm je Plattform, alle Prozessorkerne in Arbeit. Gleiche Eingabe, gleiches Ergebnis – Byte für Byte auf jedem System. Kein Hochladen, keine Telemetrie.</p></div>
-    </div>
-  </section>
+<section class="row" aria-labelledby="h-app">
+  <div class="head">
+    <h2 id="h-app">Das Programm</h2>
+    <p>Fotos oder Ordner ins Fenster ziehen. Aus <code>urlaub.jpg</code> wird <code>Compressed JPG/urlaub_c.jpg</code>, das Original bleibt unverändert.</p>
+    <ul class="facts">
+      <li>Nimmt JPEG, PNG, TIFF, WebP, GIF und BMP.</li>
+      <li>Verkleinert und dreht nie. EXIF, XMP, IPTC und Farbprofil bleiben.</li>
+      <li>Ampel für Farbe und PSNR, dazu eine Vorher-Nachher-Ansicht.</li>
+      <li>Reines Rust, keine Telemetrie.</li>
+    </ul>
+  </div>
+  <div class="body shots">
+    <img src="../images/gui-result-de.png" width="1360" height="1496" loading="lazy" alt="Ergebnisliste mit Größe vorher und nachher und Qualitätskontrolle je Foto">
+    <img src="../images/gui-start-de.png" width="1360" height="1200" loading="lazy" alt="Startbildschirm mit Ablagefeld und Profilauswahl">
+  </div>
+</section>
 
-  <section id="vs-standard" aria-labelledby="h-vs">
-    <h2 id="h-vs">Compressed JPG oder „mit Qualität 80 speichern“?</h2>
-    <p>Die meisten Bildprogramme lassen einen Qualitätswert für alle Fotos wählen. Das ist einfach, aber ein einziger Wert verschenkt bei einfachen Fotos Platz oder hinterlässt bei schwierigen sichtbare Artefakte.</p>
-    <table class="compare">
-      <caption>Wie sich die Ansätze unterscheiden</caption>
-      <thead><tr><th scope="col"></th><th scope="col">Compressed JPG</th><th scope="col">Feste Qualitätsstufe</th></tr></thead>
+<section class="row" aria-labelledby="h-prof">
+  <div class="head">
+    <h2 id="h-prof">Vier Profile</h2>
+    <p>Gemessen am Beispielfoto. Jede Schwelle lässt sich auch in den Feineinstellungen ändern.</p>
+  </div>
+  <div class="body scroll">
+    <table class="ledger">
+      <thead><tr><th scope="col">Profil</th><th scope="col">Einsatz</th><th scope="col" class="num">Größe</th><th scope="col" class="num">Gespart</th></tr></thead>
       <tbody>
-        <tr><th scope="row">Qualität</th><td>Je Foto gesucht, gegen das Original geprüft</td><td>Gleiche Zahl für jedes Foto</td></tr>
-        <tr><th scope="row">Glatte Flächen (Himmel, Haut)</th><td>Besonders streng geprüft</td><td>Streifen und Blöcke möglich</td></tr>
-        <tr><th scope="row">Farben</th><td>Eigene Farbprüfung</td><td>Nicht geprüft</td></tr>
-        <tr><th scope="row">Pixelmaße und Metadaten</th><td>Bleiben immer</td><td>Oft verkleinert oder entfernt</td></tr>
-        <tr><th scope="row">Viele Dateien</th><td>Stapel, Ordner, Ablegen aufs Programmsymbol</td><td>Oft eine Datei nach der anderen</td></tr>
-        <tr><th scope="row">Preis und Datenschutz</th><td>Kostenlos, Open Source, offline</td><td>Oft online oder kostenpflichtig</td></tr>
+        <tr><th scope="row"><code>lossless</code></th><td>pixelgenau, verpackt nur JPEGs neu</td><td class="num">1,68 MB</td><td class="num">6 %</td></tr>
+        <tr><th scope="row"><code>best</code></th><td>unsichtbar auch bei 200 %</td><td class="num">1,29 MB</td><td class="num">28 %</td></tr>
+        <tr class="def"><th scope="row"><code>standard</code></th><td>bei 100 % nicht unterscheidbar, Vorgabe</td><td class="num">874 KB</td><td class="num">52 %</td></tr>
+        <tr><th scope="row"><code>small</code></th><td>Unterschiede nur im direkten Vergleich</td><td class="num">547 KB</td><td class="num">70 %</td></tr>
       </tbody>
     </table>
-    <p class="note">Allgemeiner Vergleich, keine Bewertung eines bestimmten Produkts. Produktnamen sind Marken ihrer Inhaber. Compressed JPG ist ein unabhängiges Projekt.</p>
-  </section>
+<pre><code>compressed-jpg compress fotos/          # → fotos/Compressed JPG/*_c.jpg
+compressed-jpg compress -p best *.jpg    # strenger, viele Dateien</code></pre>
+  </div>
+</section>
 
-  <section aria-labelledby="h-shots">
-    <h2 id="h-shots">Bildschirmfotos</h2>
-    <div class="shots">
-      <figure><img src="../images/gui-start-de.png" width="1360" height="1200" loading="lazy" alt="Startansicht mit großer Ablagefläche, Profilauswahl und Schalter für die Qualitätskontrolle"><figcaption>Fotos oder Ordner ablegen – es geht sofort los.</figcaption></figure>
-      <figure><img src="../images/gui-result-de.png" width="1360" height="1496" loading="lazy" alt="Ergebnisliste mit Größe vorher und nachher, Farbabweichung und PSNR mit Ampel und einer Schaltfläche Vergleichen je Foto"><figcaption>Jedes Foto mit Ersparnis und Qualitätskontrolle.</figcaption></figure>
+<section class="download" id="start" aria-labelledby="h-start">
+  <div class="row">
+    <div class="head">
+      <h2 id="h-start">Herunterladen</h2>
+      <p>Nimm die Datei, deren Name so endet. Entpacken, starten, fertig. Auf dem Mac einmal <a href="#macos">freigeben</a>.</p>
     </div>
-  </section>
+    <ul class="body files" id="files">
+      <li data-os="mac"><a href="https://github.com/Marduk4all/compressed-jpg/releases/latest"><span>Mac, jedes Modell</span><code>-macos.tar.gz</code></a></li>
+      <li data-os="win"><a href="https://github.com/Marduk4all/compressed-jpg/releases/latest"><span>Windows 10/11, Intel oder AMD</span><code>-windows-x64.zip</code></a></li>
+      <li><a href="https://github.com/Marduk4all/compressed-jpg/releases/latest"><span>Windows 11 auf ARM</span><code>-windows-arm64.zip</code></a></li>
+      <li data-os="linux"><a href="https://github.com/Marduk4all/compressed-jpg/releases/latest"><span>Linux-Desktop</span><code>-linux-x64.tar.gz</code></a></li>
+      <li><a href="https://github.com/Marduk4all/compressed-jpg/releases/latest"><span>Linux-Server, nur Kommandozeile</span><code>-linux-x64-cli-only.tar.gz</code></a></li>
+    </ul>
+  </div>
+</section>
 
-  <section aria-labelledby="h-profiles">
-    <h2 id="h-profiles">Profile</h2>
-    <table>
-      <caption>Größe des Beispielfotos (1,79 MB aus der Kamera) je Profil.</caption>
-      <thead><tr><th scope="col">Profil</th><th scope="col">Beispielfoto</th><th scope="col">Einsatz</th></tr></thead>
-      <tbody>
-        <tr><td><code>lossless</code> (Verlustfrei)</td><td>1,68 MB (−6 %)</td><td>pixelgenau, verpackt nur JPEGs neu</td></tr>
-        <tr><td><code>best</code> (Beste Qualität)</td><td>1,29 MB (−28 %)</td><td>unsichtbar auch bei 200 % Vergrößerung</td></tr>
-        <tr><td><code>standard</code> (Voreinstellung)</td><td>874 KB (−52 %)</td><td>bei 100 % nicht unterscheidbar</td></tr>
-        <tr><td><code>small</code> (Klein)</td><td>547 KB (−70 %)</td><td>Unterschiede nur im direkten Vergleich</td></tr>
-      </tbody>
-    </table>
-    <p class="note">Jede Schwelle lässt sich unter <em>Feineinstellungen</em> ändern und wird gespeichert; auf der Kommandozeile mit <code>dump-config</code> und <code>-c</code>.</p>
-  </section>
-
-  <section id="start" aria-labelledby="h-start">
-    <h2 id="h-start">Loslegen</h2>
-    <ol class="steps">
-      <li>Das Archiv für dein System <a href="https://github.com/Marduk4all/compressed-jpg/releases/latest">herunterladen</a> und entpacken. Unter macOS <strong>Compressed JPG.app</strong> in den Programme-Ordner ziehen und beim ersten Start einmal freigeben (<a href="#macos">so geht's</a>).</li>
-      <li>Fotos oder Ordner auf das Fenster oder das Programmsymbol ziehen – oder <strong>Bilder laden …</strong> klicken.</li>
-      <li>Fertig: Aus <code>urlaub.jpg</code> wird <code>Compressed JPG/urlaub_c.jpg</code> im selben Ordner. Das Original bleibt unverändert.</li>
-    </ol>
-    <table class="files">
-      <caption>Welche Datei brauche ich? Die, deren Name so endet:</caption>
-      <thead><tr><th scope="col">Dein Rechner</th><th scope="col">Dateiname endet auf</th></tr></thead>
-      <tbody>
-        <tr><th scope="row">Mac (jedes Modell)</th><td><code>-macos.tar.gz</code></td></tr>
-        <tr><th scope="row">Windows 10/11 (Intel/AMD)</th><td><code>-windows-x64.zip</code></td></tr>
-        <tr><th scope="row">Windows 11 auf ARM</th><td><code>-windows-arm64.zip</code></td></tr>
-        <tr><th scope="row">Linux-Desktop</th><td><code>-linux-x64.tar.gz</code></td></tr>
-        <tr><th scope="row">Linux-Server / Docker, nur Kommandozeile</th><td><code>-linux-x64-cli-only.tar.gz</code></td></tr>
-      </tbody>
-    </table>
-    <p>Lieber Kommandozeile? Dieselbe Kompression gibt es als <code>compressed-jpg</code>:</p>
-    <pre><code>compressed-jpg compress fotos/                  # → fotos/Compressed JPG/*_c.jpg
-compressed-jpg compress -p best *.jpg           # strenger, viele Dateien
-compressed-jpg compress -p lossless scan.jpg    # pixelgenau
-compressed-jpg dump-config standard > meins.toml # alle Parameter</code></pre>
-    <p>Ausführliche Doku: <a href="https://github.com/Marduk4all/compressed-jpg/blob/main/docs/ANLEITUNG.md">Bedienungsanleitung</a> · <a href="https://github.com/Marduk4all/compressed-jpg/blob/main/docs/GUIDE.md" hreflang="en">User guide (English)</a></p>
-  </section>
-
-  <section id="faq" class="faq" aria-labelledby="h-faq">
-    <h2 id="h-faq">Häufige Fragen</h2>
+<section class="row" id="faq" aria-labelledby="h-faq">
+  <div class="head"><h2 id="h-faq">Nachgefragt</h2></div>
+  <div class="body faq">
     <details><summary>Ist das nicht einfach eine niedrigere JPEG-Qualität?</summary><p>Nein. Eine feste Qualitätsstufe ist für manche Fotos zu stark und für andere zu schwach. Compressed JPG probiert für jedes Foto viele Stufen, vergleicht jedes Ergebnis mit dem Original und behält das kleinste, das noch gleich aussieht.</p></details>
     <details><summary>Werden meine Fotos verkleinert oder beschnitten?</summary><p>Nein. Die Pixelmaße ändern sich nie, Fotos werden nie gedreht, Metadaten (EXIF, XMP, IPTC) und Farbprofil bleiben erhalten. Nur ein eingebettetes Vorschaubild mancher Kameras fällt weg – es wäre sonst so groß wie die Ersparnis.</p></details>
     <details><summary>Sieht man den Unterschied?</summary><p>Mit <code>standard</code> nicht bei 100 % Vergrößerung, mit <code>best</code> nicht einmal bei 200 %. Prüf es selbst: Die Schaltfläche <em>Vergleichen</em> zeigt Original und Ergebnis nebeneinander, und die Qualitätskontrolle markiert jedes Foto grün, gelb oder rot.</p></details>
@@ -274,38 +269,21 @@ compressed-jpg dump-config standard > meins.toml # alle Parameter</code></pre>
       <pre><code>xattr -dr com.apple.quarantine "/Applications/Compressed JPG.app"</code></pre>
       <p>Für das Kommandozeilenprogramm im entpackten Ordner: <code>xattr -d com.apple.quarantine ./compressed-jpg</code>. Tipp: <code>xattr -dr com.apple.quarantine </code> (mit Leerzeichen am Ende) tippen und die App ins Terminal-Fenster ziehen – das fügt ihren Pfad ein.</p>
     </details>
-  </section>
+  </div>
+</section>
 
 </main>
 
 <footer>
-  <div class="wrap">
-    <p>Compressed JPG ist freie Software, wahlweise unter MIT oder Apache-2.0. <a href="https://github.com/Marduk4all/compressed-jpg">Quellcode</a> · <a href="https://github.com/Marduk4all/compressed-jpg/issues">Fehler melden</a> · <a href="https://github.com/Marduk4all/compressed-jpg/discussions">Fragen &amp; Ideen</a> · <a href="https://marduk4all.github.io/leveled-audio/de/">Leveled Audio</a> · <a href="https://marduk4all.github.io/ducked-audio/de/">Ducked Audio</a> · <a href="https://marduk4all.github.io/compressed-pdf/de/">Compressed PDF</a> · <a href="../" hreflang="en" lang="en">English</a></p>
+  <div class="row">
+    <div class="head"><p><strong>Von den Machern von Compressed PDF.</strong></p></div>
+    <div class="body">
+      <p>Sieht ein Foto nicht richtig aus? <a href="https://github.com/Marduk4all/compressed-jpg/discussions">Schreib mir</a>, aber teile keine Fotos anderer Menschen ohne deren Einverständnis.</p>
+      <p>Compressed JPG ist freie Software, wahlweise unter MIT oder Apache-2.0. <a href="https://github.com/Marduk4all/compressed-jpg">Quellcode</a> · <a href="https://github.com/Marduk4all/compressed-jpg/issues">Fehler melden</a> · <a href="https://github.com/Marduk4all/compressed-jpg/discussions">Fragen &amp; Ideen</a> · <a href="https://marduk4all.github.io/leveled-audio/de/">Leveled Audio</a> · <a href="https://marduk4all.github.io/ducked-audio/de/">Ducked Audio</a> · <a href="https://marduk4all.github.io/compressed-pdf/de/">Compressed PDF</a> · <a href="../" hreflang="en" lang="en">English</a> · <a href="https://github.com/Marduk4all/compressed-jpg/blob/main/docs/ANLEITUNG.md">Anleitung</a></p>
+    </div>
   </div>
 </footer>
-<script>
-/* Menü „Weitere Projekte“: öffnet bei Maus (CSS :hover), Tastatur (:focus-within) und Klick/Tippen (.open). */
-document.querySelectorAll('.more').forEach(function (m) {
-  var b = m.querySelector('button');
-  function set(open) {
-    m.classList.toggle('open', open); m.classList.toggle('closed', !open);
-    b.setAttribute('aria-expanded', open ? 'true' : 'false');
-  }
-  b.addEventListener('click', function () { set(!m.classList.contains('open')); });
-  m.addEventListener('mouseenter', function () { m.classList.remove('closed'); b.setAttribute('aria-expanded', 'true'); });
-  m.addEventListener('mouseleave', function () { if (!m.classList.contains('open')) b.setAttribute('aria-expanded', 'false'); });
-  m.addEventListener('focusin', function (e) { if (e.target !== b) m.classList.remove('closed'); });
-  m.addEventListener('focusout', function (e) { if (!m.contains(e.relatedTarget)) m.classList.remove('closed'); });
-  m.addEventListener('keydown', function (e) { if (e.key === 'Escape') { set(false); b.focus(); } });
-  document.addEventListener('click', function (e) { if (!m.contains(e.target)) set(false); });
-});
-</script>
-<script>
-/* Link auf eine Frage (#macos): Antwort aufklappen. */
-(function () {
-  function open() { var d = document.getElementById(location.hash.slice(1)); if (d && d.tagName === 'DETAILS') d.open = true; }
-  window.addEventListener('hashchange', open); open();
-})();
-</script>
+
+<script src="../app.js"></script>
 </body>
 </html>
