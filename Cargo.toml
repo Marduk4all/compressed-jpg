@@ -5,21 +5,21 @@ members = ["crates/*", "tools/*"]
 default-members = ["crates/*"]
 
 [workspace.package]
-version = "0.4.0"
+version = "0.5.0"
 edition = "2024"
 license = "MIT OR Apache-2.0"
-authors = ["The Compressed JPG authors"]
-repository = "https://github.com/Marduk4all/compressed-jpg"
-homepage = "https://marduk4all.github.io/compressed-jpg/"
+authors = ["The TIU Compressed JPG authors"]
+repository = "https://github.com/Marduk4all/tiu-compressed-jpg"
+homepage = "https://marduk4all.github.io/tiu-compressed-jpg/"
 keywords = ["jpeg", "image-compression", "photo", "optimizer", "perceptual"]
 categories = ["multimedia::images", "command-line-utilities"]
 
 [workspace.dependencies]
-compressed-jpg-core = { path = "crates/compressed-jpg-core" }
-compressed-jpg-io = { path = "crates/compressed-jpg-io" }
-compressed-jpg-codec = { path = "crates/compressed-jpg-codec" }
-compressed-jpg-metric = { path = "crates/compressed-jpg-metric" }
-compressed-jpg-engine = { path = "crates/compressed-jpg-engine" }
+tiu-compressed-jpg-core = { path = "crates/tiu-compressed-jpg-core" }
+tiu-compressed-jpg-io = { path = "crates/tiu-compressed-jpg-io" }
+tiu-compressed-jpg-codec = { path = "crates/tiu-compressed-jpg-codec" }
+tiu-compressed-jpg-metric = { path = "crates/tiu-compressed-jpg-metric" }
+tiu-compressed-jpg-engine = { path = "crates/tiu-compressed-jpg-engine" }
 # Standardversionen der Familie (FRAMEWORK.md §3) – nur gemeinsam anheben.
 thiserror = "2.0"
 anyhow = "1.0"

@@ -1,0 +1,27 @@
+[package]
+name = "tiu-compressed-jpg-engine"
+description = "Job runner shared by CLI and GUI: built-in profiles, per-file search, reports."
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+authors.workspace = true
+repository.workspace = true
+homepage.workspace = true
+publish = false
+
+[dependencies]
+tiu-compressed-jpg-io.workspace = true
+tiu-compressed-jpg-codec.workspace = true
+tiu-compressed-jpg-metric.workspace = true
+rayon.workspace = true
+tiu-compressed-jpg-core.workspace = true
+thiserror.workspace = true
+toml.workspace = true
+
+[lints]
+workspace = true
+
+[dev-dependencies]
+jpeg-encoder.workspace = true
+png.workspace = true
+jpeg-decoder.workspace = true

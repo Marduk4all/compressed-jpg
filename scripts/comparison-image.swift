@@ -1,11 +1,11 @@
 // Setzt das Vergleichsbild für README und Website zusammen (Englisch und Deutsch):
-// Original (Kamera-JPEG) | Compressed JPG | Unterschied ×8 – Ausschnitte 1:1.
+// Original (Kamera-JPEG) | TIU Compressed JPG | Unterschied ×8 – Ausschnitte 1:1.
 // Aufbau wie bei Compressed PDF (scripts/comparison-image.swift).
 //
 // Vorher:
-//   cargo run --release -p compressed-jpg-engine --example sample_photo -- docs/sample/sample-photo.jpg
-//   cargo run --release -p compressed-jpg-cli -- compress docs/sample/sample-photo.jpg   (→ Compressed JPG/sample-photo_c.jpg, nach docs/sample/ verschieben)
-//   cargo run --release -p compressed-jpg-engine --example sample_photo -- --crops docs/sample/sample-photo.jpg docs/sample/sample-photo_c.jpg docs/images/comparison
+//   cargo run --release -p tiu-compressed-jpg-engine --example sample_photo -- docs/sample/sample-photo.jpg
+//   cargo run --release -p tiu-compressed-jpg-cli -- compress docs/sample/sample-photo.jpg   (→ TIU Compressed JPG/sample-photo_c.jpg, nach docs/sample/ verschieben)
+//   cargo run --release -p tiu-compressed-jpg-engine --example sample_photo -- --crops docs/sample/sample-photo.jpg docs/sample/sample-photo_c.jpg docs/images/comparison
 // Aufruf (nur macOS): swift scripts/comparison-image.swift [Ordner]   (Default: docs/images)
 
 import AppKit
@@ -65,7 +65,7 @@ for lang in ["en", "de"] {
 
     let cols: [(String, String, NSColor)] = [
         (de ? "Original" : "Original", "JPEG · \(kb(inBytes))", muted),
-        ("Compressed JPG", "JPEG · \(kb(outBytes))", accent),
+        ("TIU Compressed JPG", "JPEG · \(kb(outBytes))", accent),
         (de ? "Unterschied ×8" : "Difference ×8", de ? "grau = gleich" : "gray = identical", muted),
     ]
     for (i, c) in cols.enumerated() {

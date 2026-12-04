@@ -1,0 +1,27 @@
+[package]
+name = "tiu-compressed-jpg-cli"
+description = "Command line: tiu-compressed-jpg compress / dump-config."
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+authors.workspace = true
+repository.workspace = true
+homepage.workspace = true
+publish = false
+keywords.workspace = true
+categories.workspace = true
+
+[[bin]]
+name = "tiu-compressed-jpg"
+path = "src/main.rs"
+
+[dependencies]
+tiu-compressed-jpg-core.workspace = true
+tiu-compressed-jpg-engine.workspace = true
+tiu-compressed-jpg-io.workspace = true
+anyhow.workspace = true
+clap.workspace = true
+toml.workspace = true
+
+[lints]
+workspace = true

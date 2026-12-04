@@ -1,4 +1,4 @@
-Compressed JPG – third-party licenses
+TIU Compressed JPG – third-party licenses
 ====================================
 
 This program contains the following third-party components.
@@ -8,7 +8,7 @@ INDEPENDENT JPEG GROUP
 This software is based in part on the work of the Independent JPEG Group
 (via the jpeg-encoder crate, license (MIT OR Apache-2.0) AND IJG).
 
-FONTS OF THE DESKTOP APP (compressed-jpg-gui only, embedded via egui)
+FONTS OF THE DESKTOP APP (tiu-compressed-jpg-gui only, embedded via egui)
 ======================================================================
 Hack, Noto Emoji – SIL Open Font License 1.1:
 
@@ -4676,12 +4676,12 @@ SOFTWARE.
 --------------------------------------------------------------------------------
 MIT License
 Verwendet von:
-  - compressed-jpg-codec 0.4.0
-  - compressed-jpg-core 0.4.0
-  - compressed-jpg-engine 0.4.0
-  - compressed-jpg-gui 0.4.0
-  - compressed-jpg-io 0.4.0
-  - compressed-jpg-metric 0.4.0
+  - tiu-compressed-jpg-codec 0.5.0
+  - tiu-compressed-jpg-core 0.5.0
+  - tiu-compressed-jpg-engine 0.5.0
+  - tiu-compressed-jpg-gui 0.5.0
+  - tiu-compressed-jpg-io 0.5.0
+  - tiu-compressed-jpg-metric 0.5.0
   - accesskit 0.25.2
   - accesskit_atspi_common 0.21.1
   - accesskit_consumer 0.39.2
@@ -7662,12 +7662,12 @@ SOFTWARE.
 --------------------------------------------------------------------------------
 MIT License
 Verwendet von:
-  - compressed-jpg-cli 0.4.0
-  - compressed-jpg-codec 0.4.0
-  - compressed-jpg-core 0.4.0
-  - compressed-jpg-engine 0.4.0
-  - compressed-jpg-io 0.4.0
-  - compressed-jpg-metric 0.4.0
+  - tiu-compressed-jpg-cli 0.5.0
+  - tiu-compressed-jpg-codec 0.5.0
+  - tiu-compressed-jpg-core 0.5.0
+  - tiu-compressed-jpg-engine 0.5.0
+  - tiu-compressed-jpg-io 0.5.0
+  - tiu-compressed-jpg-metric 0.5.0
   - brotli-decompressor 5.0.3
   - windows-link 0.2.1
   - windows-sys 0.61.2

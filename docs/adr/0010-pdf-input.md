@@ -2,7 +2,7 @@
 
 Status: accepted (dependency approved by the owner, 2026-12-04)
 
-Each PDF becomes `Compressed JPG/<name>/<name>_NN.jpg`, one JPEG per page, run through the normal quality search. The folder is built as `*.part` and renamed when all pages are done.
+Each PDF becomes `TIU Compressed JPG/<name>/<name>_NN.jpg`, one JPEG per page, run through the normal quality search. The folder is built as `*.part` and renamed when all pages are done.
 
 **Renderer:** `hayro` (MIT/Apache, pure Rust). Rejected: PDFium and MuPDF (C/C++, MuPDF AGPL), the macOS system renderer (macOS only, `unsafe`), extracting embedded images only (fails on text and graphics), an own renderer.
 

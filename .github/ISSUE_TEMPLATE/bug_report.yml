@@ -20,7 +20,7 @@ body:
       label: Steps to reproduce
       description: The command you ran, or the clicks in the app.
       placeholder: |
-        compressed-jpg compress photo.png -p standard
+        tiu-compressed-jpg compress photo.png -p standard
   - type: dropdown
     id: interface
     attributes:
@@ -35,8 +35,8 @@ body:
     id: version
     attributes:
       label: Version
-      description: "`compressed-jpg --version`, or the release you downloaded"
-      placeholder: "0.4.0"
+      description: "`tiu-compressed-jpg --version`, or the release you downloaded"
+      placeholder: "0.5.0"
     validations:
       required: true
   - type: dropdown

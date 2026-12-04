@@ -1,0 +1,49 @@
+[package]
+name = "tiu-compressed-jpg-gui"
+description = "Desktop GUI: drop images, compress to “TIU Compressed JPG/<name>_c.jpg”, profile choice."
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+authors.workspace = true
+repository.workspace = true
+homepage.workspace = true
+publish = false
+
+[lib]
+path = "src/lib.rs"
+
+[[bin]]
+name = "tiu-compressed-jpg-gui"
+path = "src/main.rs"
+
+[dependencies]
+tiu-compressed-jpg-core.workspace = true
+tiu-compressed-jpg-engine.workspace = true
+tiu-compressed-jpg-io.workspace = true
+eframe.workspace = true
+rfd.workspace = true
+serde.workspace = true
+toml.workspace = true
+
+[dev-dependencies]
+# Nur Tests und Screenshots (nie ausgeliefert): GUI ohne Fenster rendern.
+egui_kittest.workspace = true
+tiu-compressed-jpg-metric.workspace = true
+png.workspace = true
+
+# Nur macOS: Dateien, die auf das Programm-Icon gezogen werden, empfangen
+# (Apple-Event „Dokumente öffnen“). Gleiche Versionen wie in Compressed PDF
+# bzw. winit, reine Rust-Bindings an AppKit/Foundation.
+[target.'cfg(target_os = "macos")'.dependencies]
+objc2 = "0.5.2"
+objc2-foundation = { version = "0.2.2", features = ["NSAppleEventDescriptor", "NSAppleEventManager", "NSNotification", "NSObject", "NSString", "NSThread", "NSURL"] }
+objc2-app-kit = { version = "0.2.2", features = ["NSApplication"] }
+
+# Wie der Workspace, aber `unsafe` nur verboten statt „forbid“: das kleine
+# macOS-Modul `open_files::macos` braucht Objective-C-Aufrufe (begründet dort).
+[lints.rust]
+unsafe_code = "deny"
+
+[lints.clippy]
+unwrap_used = "warn"
+panic = "warn"

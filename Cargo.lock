@@ -799,110 +799,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "compressed-jpg-cli"
-version = "0.4.0"
-dependencies = [
- "anyhow",
- "clap",
- "compressed-jpg-core",
- "compressed-jpg-engine",
- "compressed-jpg-io",
- "toml",
-]
-
-[[package]]
-name = "compressed-jpg-codec"
-version = "0.4.0"
-dependencies = [
- "compressed-jpg-core",
- "jpeg-decoder",
- "jpeg-encoder",
- "rayon",
-]
-
-[[package]]
-name = "compressed-jpg-core"
-version = "0.4.0"
-dependencies = [
- "serde",
- "thiserror 2.0.21",
-]
-
-[[package]]
-name = "compressed-jpg-engine"
-version = "0.4.0"
-dependencies = [
- "compressed-jpg-codec",
- "compressed-jpg-core",
- "compressed-jpg-io",
- "compressed-jpg-metric",
- "jpeg-decoder",
- "jpeg-encoder",
- "png",
- "rayon",
- "thiserror 2.0.21",
- "toml",
-]
-
-[[package]]
-name = "compressed-jpg-eval"
-version = "0.4.0"
-dependencies = [
- "anyhow",
- "clap",
- "compressed-jpg-codec",
- "compressed-jpg-core",
- "compressed-jpg-engine",
- "compressed-jpg-io",
- "compressed-jpg-metric",
- "serde",
- "serde_json",
-]
-
-[[package]]
-name = "compressed-jpg-gui"
-version = "0.4.0"
-dependencies = [
- "compressed-jpg-core",
- "compressed-jpg-engine",
- "compressed-jpg-io",
- "compressed-jpg-metric",
- "eframe",
- "egui_kittest",
- "objc2 0.5.3",
- "objc2-app-kit 0.2.2",
- "objc2-foundation 0.2.2",
- "png",
- "rfd",
- "serde",
- "toml",
-]
-
-[[package]]
-name = "compressed-jpg-io"
-version = "0.4.0"
-dependencies = [
- "compressed-jpg-codec",
- "compressed-jpg-core",
- "gif",
- "hayro",
- "image-webp",
- "jpeg-decoder",
- "jpeg-encoder",
- "png",
- "tiff",
-]
-
-[[package]]
-name = "compressed-jpg-metric"
-version = "0.4.0"
-dependencies = [
- "compressed-jpg-core",
- "rayon",
- "ssimulacra2",
-]
-
-[[package]]
 name = "concurrent-queue"
 version = "2.5.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -3826,6 +3722,110 @@ checksum = "abc840c238154d58f9e86b2792261edfde565a17696e1cda1a449de27979801a"
 dependencies = [
  "displaydoc",
  "zerovec",
+]
+
+[[package]]
+name = "tiu-compressed-jpg-cli"
+version = "0.5.0"
+dependencies = [
+ "anyhow",
+ "clap",
+ "tiu-compressed-jpg-core",
+ "tiu-compressed-jpg-engine",
+ "tiu-compressed-jpg-io",
+ "toml",
+]
+
+[[package]]
+name = "tiu-compressed-jpg-codec"
+version = "0.5.0"
+dependencies = [
+ "jpeg-decoder",
+ "jpeg-encoder",
+ "rayon",
+ "tiu-compressed-jpg-core",
+]
+
+[[package]]
+name = "tiu-compressed-jpg-core"
+version = "0.5.0"
+dependencies = [
+ "serde",
+ "thiserror 2.0.21",
+]
+
+[[package]]
+name = "tiu-compressed-jpg-engine"
+version = "0.5.0"
+dependencies = [
+ "jpeg-decoder",
+ "jpeg-encoder",
+ "png",
+ "rayon",
+ "thiserror 2.0.21",
+ "tiu-compressed-jpg-codec",
+ "tiu-compressed-jpg-core",
+ "tiu-compressed-jpg-io",
+ "tiu-compressed-jpg-metric",
+ "toml",
+]
+
+[[package]]
+name = "tiu-compressed-jpg-eval"
+version = "0.5.0"
+dependencies = [
+ "anyhow",
+ "clap",
+ "serde",
+ "serde_json",
+ "tiu-compressed-jpg-codec",
+ "tiu-compressed-jpg-core",
+ "tiu-compressed-jpg-engine",
+ "tiu-compressed-jpg-io",
+ "tiu-compressed-jpg-metric",
+]
+
+[[package]]
+name = "tiu-compressed-jpg-gui"
+version = "0.5.0"
+dependencies = [
+ "eframe",
+ "egui_kittest",
+ "objc2 0.5.3",
+ "objc2-app-kit 0.2.2",
+ "objc2-foundation 0.2.2",
+ "png",
+ "rfd",
+ "serde",
+ "tiu-compressed-jpg-core",
+ "tiu-compressed-jpg-engine",
+ "tiu-compressed-jpg-io",
+ "tiu-compressed-jpg-metric",
+ "toml",
+]
+
+[[package]]
+name = "tiu-compressed-jpg-io"
+version = "0.5.0"
+dependencies = [
+ "gif",
+ "hayro",
+ "image-webp",
+ "jpeg-decoder",
+ "jpeg-encoder",
+ "png",
+ "tiff",
+ "tiu-compressed-jpg-codec",
+ "tiu-compressed-jpg-core",
+]
+
+[[package]]
+name = "tiu-compressed-jpg-metric"
+version = "0.5.0"
+dependencies = [
+ "rayon",
+ "ssimulacra2",
+ "tiu-compressed-jpg-core",
 ]
 
 [[package]]

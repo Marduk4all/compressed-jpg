@@ -40,23 +40,23 @@ jobs:
         run: cargo test --workspace --all-features
       - name: GUI-Binary (glibc, braucht die Desktop-Bibliotheken des Systems)
         run: |
-          cargo build --release -p compressed-jpg-gui
-          readelf -d target/release/compressed-jpg-gui | grep NEEDED
+          cargo build --release -p tiu-compressed-jpg-gui
+          readelf -d target/release/tiu-compressed-jpg-gui | grep NEEDED
       - name: Statische Kommandozeile (musl)
-        run: cargo build --release --target x86_64-unknown-linux-musl -p compressed-jpg-cli
+        run: cargo build --release --target x86_64-unknown-linux-musl -p tiu-compressed-jpg-cli
       - name: Keine dynamischen Abhängigkeiten
         run: |
-          B=target/x86_64-unknown-linux-musl/release/compressed-jpg
+          B=target/x86_64-unknown-linux-musl/release/tiu-compressed-jpg
           file "$B"
           if readelf -l "$B" | grep -q INTERP; then echo "::error::Binary braucht einen dynamischen Loader"; exit 1; fi
           if readelf -d "$B" | grep -q NEEDED; then echo "::error::Binary braucht dynamische Bibliotheken"; exit 1; fi
           echo "OK: vollständig statisch"
       - name: Testbild erzeugen
-        run: cargo run --release -p compressed-jpg-engine --example testbild -- testbild
+        run: cargo run --release -p tiu-compressed-jpg-engine --example testbild -- testbild
       - name: Läuft auf minimalem System (Alpine) und komprimiert das Testbild
         run: |
           docker run --rm -v "$PWD/target/x86_64-unknown-linux-musl/release:/app" -v "$PWD/testbild:/data" alpine:latest \
-            sh -c "/app/compressed-jpg --version && /app/compressed-jpg compress /data/testbild.png -o /data/out-png.jpg && /app/compressed-jpg compress /data/testbild.jpg -o /data/out-jpg.jpg"
+            sh -c "/app/tiu-compressed-jpg --version && /app/tiu-compressed-jpg compress /data/testbild.png -o /data/out-png.jpg && /app/tiu-compressed-jpg compress /data/testbild.jpg -o /data/out-jpg.jpg"
       - uses: actions/upload-artifact@v7
         with:
           name: vergleich-linux-x64
@@ -75,24 +75,24 @@ jobs:
         run: cargo test --workspace --all-features --target x86_64-pc-windows-msvc
       - name: Release-Binaries x64 und ARM64
         run: |
-          cargo build --release --target x86_64-pc-windows-msvc -p compressed-jpg-cli -p compressed-jpg-gui
-          cargo build --release --target aarch64-pc-windows-msvc -p compressed-jpg-cli -p compressed-jpg-gui
+          cargo build --release --target x86_64-pc-windows-msvc -p tiu-compressed-jpg-cli -p tiu-compressed-jpg-gui
+          cargo build --release --target aarch64-pc-windows-msvc -p tiu-compressed-jpg-cli -p tiu-compressed-jpg-gui
       - name: Nur Windows-System-DLLs
         shell: pwsh
         run: |
           $vs = & "${env:ProgramFiles(x86)}\Microsoft Visual Studio\Installer\vswhere.exe" -latest -products * -requires Microsoft.VisualStudio.Component.VC.Tools.x86.x64 -property installationPath
           $dumpbin = (Get-ChildItem "$vs\VC\Tools\MSVC\*\bin\Hostx64\x64\dumpbin.exe" | Select-Object -First 1).FullName
-          foreach ($exe in @("target\x86_64-pc-windows-msvc\release\compressed-jpg.exe", "target\aarch64-pc-windows-msvc\release\compressed-jpg.exe", "target\x86_64-pc-windows-msvc\release\compressed-jpg-gui.exe", "target\aarch64-pc-windows-msvc\release\compressed-jpg-gui.exe")) {
+          foreach ($exe in @("target\x86_64-pc-windows-msvc\release\tiu-compressed-jpg.exe", "target\aarch64-pc-windows-msvc\release\tiu-compressed-jpg.exe", "target\x86_64-pc-windows-msvc\release\tiu-compressed-jpg-gui.exe", "target\aarch64-pc-windows-msvc\release\tiu-compressed-jpg-gui.exe")) {
             $deps = & $dumpbin /dependents $exe
             $bad = $deps | Select-String -Pattern 'VCRUNTIME|MSVCP|api-ms-win-crt|ucrtbase'
             if ($bad) { Write-Error "Unerwünschte DLL-Abhängigkeiten in ${exe}: $bad"; exit 1 }
           }
       - name: Binary läuft und komprimiert das Testbild
         run: |
-          cargo run --release --target x86_64-pc-windows-msvc -p compressed-jpg-engine --example testbild -- testbild
-          target\x86_64-pc-windows-msvc\release\compressed-jpg.exe --version
-          target\x86_64-pc-windows-msvc\release\compressed-jpg.exe compress testbild\testbild.png -o testbild\out-png.jpg
-          target\x86_64-pc-windows-msvc\release\compressed-jpg.exe compress testbild\testbild.jpg -o testbild\out-jpg.jpg
+          cargo run --release --target x86_64-pc-windows-msvc -p tiu-compressed-jpg-engine --example testbild -- testbild
+          target\x86_64-pc-windows-msvc\release\tiu-compressed-jpg.exe --version
+          target\x86_64-pc-windows-msvc\release\tiu-compressed-jpg.exe compress testbild\testbild.png -o testbild\out-png.jpg
+          target\x86_64-pc-windows-msvc\release\tiu-compressed-jpg.exe compress testbild\testbild.jpg -o testbild\out-jpg.jpg
       - uses: actions/upload-artifact@v7
         with:
           name: vergleich-windows-x64
@@ -112,16 +112,16 @@ jobs:
       - name: Universal-Binaries und App
         run: |
           for t in aarch64-apple-darwin x86_64-apple-darwin; do
-            cargo build --release --target $t -p compressed-jpg-cli -p compressed-jpg-gui
+            cargo build --release --target $t -p tiu-compressed-jpg-cli -p tiu-compressed-jpg-gui
           done
-          lipo -create -output compressed-jpg-universal target/aarch64-apple-darwin/release/compressed-jpg target/x86_64-apple-darwin/release/compressed-jpg
-          lipo -create -output compressed-jpg-gui-universal target/aarch64-apple-darwin/release/compressed-jpg-gui target/x86_64-apple-darwin/release/compressed-jpg-gui
-          lipo -info compressed-jpg-gui-universal
-          scripts/macos-app.sh "$PWD/compressed-jpg-gui-universal" "$PWD"
-          plutil -lint "Compressed JPG.app/Contents/Info.plist"
+          lipo -create -output tiu-compressed-jpg-universal target/aarch64-apple-darwin/release/tiu-compressed-jpg target/x86_64-apple-darwin/release/tiu-compressed-jpg
+          lipo -create -output tiu-compressed-jpg-gui-universal target/aarch64-apple-darwin/release/tiu-compressed-jpg-gui target/x86_64-apple-darwin/release/tiu-compressed-jpg-gui
+          lipo -info tiu-compressed-jpg-gui-universal
+          scripts/macos-app.sh "$PWD/tiu-compressed-jpg-gui-universal" "$PWD"
+          plutil -lint "TIU Compressed JPG.app/Contents/Info.plist"
       - name: Nur macOS-Systembibliotheken
         run: |
-          for b in compressed-jpg-universal compressed-jpg-gui-universal; do
+          for b in tiu-compressed-jpg-universal tiu-compressed-jpg-gui-universal; do
             otool -L $b
             if otool -L $b | tail -n +2 | grep -v -E '^\s*/(usr/lib|System/Library)/' | grep -v ':$'; then
               echo "::error::$b: Nicht-System-Bibliothek gelinkt"; exit 1
@@ -129,12 +129,12 @@ jobs:
           done
       - name: Testbild auf arm64 und x86_64 komprimieren
         run: |
-          cargo run --release -p compressed-jpg-engine --example testbild -- testbild
+          cargo run --release -p tiu-compressed-jpg-engine --example testbild -- testbild
           mkdir -p arm64 x86_64
           cp testbild/testbild.jpg arm64/ && cp testbild/testbild.jpg x86_64/
           for f in png jpg; do
-            arch -arm64 ./compressed-jpg-universal compress testbild/testbild.$f -o arm64/out-$f.jpg
-            arch -x86_64 ./compressed-jpg-universal compress testbild/testbild.$f -o x86_64/out-$f.jpg
+            arch -arm64 ./tiu-compressed-jpg-universal compress testbild/testbild.$f -o arm64/out-$f.jpg
+            arch -x86_64 ./tiu-compressed-jpg-universal compress testbild/testbild.$f -o x86_64/out-$f.jpg
           done
       - uses: actions/upload-artifact@v7
         with:

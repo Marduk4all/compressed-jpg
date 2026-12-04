@@ -5,7 +5,7 @@
   var base = de ? '../images/' : 'images/';
   var n = function (s) { return de ? s.replace('.', ',') : s; };
   var crop = 'barn', left = 'original', prof = 'standard';
-  // Werte aus compressed-jpg 0.3.3 für docs/sample/sample-photo.jpg
+  // Werte aus tiu-compressed-jpg 0.3.3 für docs/sample/sample-photo.jpg
   var data = {
     lossless: ['1.68 MB', 6, null, '0.00'],
     best: ['1.29 MB', 28, '89.2', '0.16'],

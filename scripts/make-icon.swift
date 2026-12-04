@@ -1,4 +1,4 @@
-// Programm-Icon von Compressed JPG und die Entwürfe dazu (rote Palette wie
+// Programm-Icon von TIU Compressed JPG und die Entwürfe dazu (rote Palette wie
 // Compressed PDF: eine dunkle Hydraulikpresse drückt den Schriftzug „JPG“ flach).
 // Herkunft: Compressed PDF, `scripts/make-icon.swift` (MIT OR Apache-2.0), Entwurf H2.
 //

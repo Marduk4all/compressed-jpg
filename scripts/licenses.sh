@@ -5,7 +5,7 @@ set -euo pipefail
 cd "$(dirname "$0")/.."
 out=THIRD_PARTY_LICENSES.txt
 {
-  echo "Compressed JPG – third-party licenses"
+  echo "TIU Compressed JPG – third-party licenses"
   echo "===================================="
   echo
   echo "This program contains the following third-party components."
@@ -15,7 +15,7 @@ out=THIRD_PARTY_LICENSES.txt
   echo "This software is based in part on the work of the Independent JPEG Group"
   echo "(via the jpeg-encoder crate, license (MIT OR Apache-2.0) AND IJG)."
   echo
-  echo "FONTS OF THE DESKTOP APP (compressed-jpg-gui only, embedded via egui)"
+  echo "FONTS OF THE DESKTOP APP (tiu-compressed-jpg-gui only, embedded via egui)"
   echo "======================================================================"
   echo "Hack, Noto Emoji – SIL Open Font License 1.1:"
   echo
@@ -25,10 +25,10 @@ out=THIRD_PARTY_LICENSES.txt
   echo
   cat licenses/Ubuntu-font-1.0.txt
   echo
-  # Ausgeliefert werden compressed-jpg (Kommandozeile) und compressed-jpg-gui.
+  # Ausgeliefert werden tiu-compressed-jpg (Kommandozeile) und tiu-compressed-jpg-gui.
   # Die GUI enthält alle Abhängigkeiten der Kommandozeile außer clap/env_logger,
   # daher werden beide Manifeste zusammengeführt.
-  cargo about generate -m crates/compressed-jpg-gui/Cargo.toml about.hbs
-  cargo about generate -m crates/compressed-jpg-cli/Cargo.toml about.hbs
+  cargo about generate -m crates/tiu-compressed-jpg-gui/Cargo.toml about.hbs
+  cargo about generate -m crates/tiu-compressed-jpg-cli/Cargo.toml about.hbs
 } > "$out"
 echo "geschrieben: $out ($(wc -c < "$out" | tr -d ' ') Bytes)"

@@ -4,11 +4,11 @@ name: Release
 # Zusatzinstallation laufen, und hängt sie mit SHA256-Summen an ein GitHub-Release.
 # Vorlage: release.yml aus Compressed PDF.
 #
-#   compressed-jpg-<ver>-macos.tar.gz               Universal (Apple Silicon + Intel), mit App
-#   compressed-jpg-<ver>-windows-x64.zip            Kommandozeile + GUI
-#   compressed-jpg-<ver>-windows-arm64.zip          Kommandozeile + GUI (Windows auf ARM)
-#   compressed-jpg-<ver>-linux-x64.tar.gz           Kommandozeile + GUI (glibc, Desktop)
-#   compressed-jpg-<ver>-linux-x64-cli-only.tar.gz  nur Kommandozeile, statisch (musl)
+#   tiu-compressed-jpg-<ver>-macos.tar.gz               Universal (Apple Silicon + Intel), mit App
+#   tiu-compressed-jpg-<ver>-windows-x64.zip            Kommandozeile + GUI
+#   tiu-compressed-jpg-<ver>-windows-arm64.zip          Kommandozeile + GUI (Windows auf ARM)
+#   tiu-compressed-jpg-<ver>-linux-x64.tar.gz           Kommandozeile + GUI (glibc, Desktop)
+#   tiu-compressed-jpg-<ver>-linux-x64-cli-only.tar.gz  nur Kommandozeile, statisch (musl)
 #
 # Auslöser: ein Tag `v*` (z. B. `git tag v0.1.0 && git push origin v0.1.0`) oder manuell.
 
@@ -53,14 +53,14 @@ jobs:
         shell: bash
         run: |
           case "${{ matrix.target }}" in
-            *musl) pkgs="-p compressed-jpg-cli" ;;
-            *) pkgs="-p compressed-jpg-cli -p compressed-jpg-gui" ;;
+            *musl) pkgs="-p tiu-compressed-jpg-cli" ;;
+            *) pkgs="-p tiu-compressed-jpg-cli -p tiu-compressed-jpg-gui" ;;
           esac
           cargo build --release --locked --target ${{ matrix.target }} $pkgs
       - name: Prüfen (Linux statisch gelinkt)
         if: contains(matrix.target, 'musl')
         run: |
-          bin=target/${{ matrix.target }}/release/compressed-jpg
+          bin=target/${{ matrix.target }}/release/tiu-compressed-jpg
           out=$(ldd "$bin" 2>&1 || true); echo "$out"
           echo "$out" | grep -Eq "statically linked|not a dynamic executable"
           "$bin" --version
@@ -70,7 +70,7 @@ jobs:
         run: |
           $vs = & "${env:ProgramFiles(x86)}\Microsoft Visual Studio\Installer\vswhere.exe" -latest -products * -requires Microsoft.VisualStudio.Component.VC.Tools.x86.x64 -property installationPath
           $dumpbin = (Get-ChildItem "$vs\VC\Tools\MSVC\*\bin\Hostx64\x64\dumpbin.exe" | Select-Object -First 1).FullName
-          foreach ($b in @("compressed-jpg.exe", "compressed-jpg-gui.exe")) {
+          foreach ($b in @("tiu-compressed-jpg.exe", "tiu-compressed-jpg-gui.exe")) {
             $deps = & $dumpbin /dependents "target/${{ matrix.target }}/release/$b" | Out-String
             if ($deps -match '(?i)vcruntime|msvcp|ucrtbase|api-ms-win-crt') { throw "${b}: dynamische C-Laufzeit gefunden" }
           }
@@ -79,16 +79,16 @@ jobs:
         shell: bash
         run: |
           ver=${GITHUB_REF_NAME#v}; [ "$GITHUB_REF_TYPE" = "tag" ] || ver=dev
-          name=compressed-jpg-$ver-${{ matrix.asset }}
+          name=tiu-compressed-jpg-$ver-${{ matrix.asset }}
           mkdir -p "dist/$name"
           x=""; [[ "${{ matrix.target }}" == *windows* ]] && x=.exe
-          for b in compressed-jpg compressed-jpg-gui; do
+          for b in tiu-compressed-jpg tiu-compressed-jpg-gui; do
             f="target/${{ matrix.target }}/release/$b$x"; [ -f "$f" ] && cp "$f" "dist/$name/"
           done
           cp README.md README.de.md LICENSE-MIT LICENSE-APACHE THIRD_PARTY_LICENSES.txt "dist/$name/"
           # Anleitungen gibt es erst in Phase 2 (FRAMEWORK.md §10)
           for f in docs/GUIDE.md docs/ANLEITUNG.md; do [ -f "$f" ] && cp "$f" "dist/$name/"; done
-          [ -f "dist/$name/compressed-jpg-gui$x" ] && cp -r licenses "dist/$name/"
+          [ -f "dist/$name/tiu-compressed-jpg-gui$x" ] && cp -r licenses "dist/$name/"
           if [[ "${{ matrix.target }}" == *linux-gnu* ]]; then mkdir -p "dist/$name/scripts" && cp scripts/linux-desktop.sh "dist/$name/scripts/" && mkdir -p "dist/$name/assets" && cp assets/icon-256.png "dist/$name/assets/"; fi
           cd dist
           if [[ "${{ matrix.target }}" == *windows* ]]; then 7z a "$name.zip" "$name" > /dev/null; else tar czf "$name.tar.gz" "$name"; fi
@@ -103,8 +103,8 @@ jobs:
         with:
           name: bin-${{ matrix.target }}
           path: |
-            target/${{ matrix.target }}/release/compressed-jpg
-            target/${{ matrix.target }}/release/compressed-jpg-gui
+            target/${{ matrix.target }}/release/tiu-compressed-jpg
+            target/${{ matrix.target }}/release/tiu-compressed-jpg-gui
 
   universal:
     name: macOS Universal
@@ -120,18 +120,18 @@ jobs:
       - name: lipo und App
         run: |
           ver=${GITHUB_REF_NAME#v}; [ "$GITHUB_REF_TYPE" = "tag" ] || ver=dev
-          name=compressed-jpg-$ver-macos
+          name=tiu-compressed-jpg-$ver-macos
           mkdir -p "dist/$name"
-          for b in compressed-jpg compressed-jpg-gui; do
+          for b in tiu-compressed-jpg tiu-compressed-jpg-gui; do
             lipo -create -output "dist/$name/$b" bin-aarch64-apple-darwin/$b bin-x86_64-apple-darwin/$b
             chmod +x "dist/$name/$b"; lipo -info "dist/$name/$b"
           done
-          "dist/$name/compressed-jpg" --version
+          "dist/$name/tiu-compressed-jpg" --version
           cp README.md README.de.md LICENSE-MIT LICENSE-APACHE THIRD_PARTY_LICENSES.txt "dist/$name/"
           # Anleitungen gibt es erst in Phase 2 (FRAMEWORK.md §10)
           for f in docs/GUIDE.md docs/ANLEITUNG.md; do [ -f "$f" ] && cp "$f" "dist/$name/"; done
           cp -r licenses "dist/$name/"
-          scripts/macos-app.sh "dist/$name/compressed-jpg-gui" "dist/$name"
+          scripts/macos-app.sh "dist/$name/tiu-compressed-jpg-gui" "dist/$name"
           cd dist && tar czf "$name.tar.gz" "$name" && rm -r "$name"
       - uses: actions/upload-artifact@v7
         with:
@@ -154,13 +154,13 @@ jobs:
       - name: SHA256-Summen
         run: |
           cd dist
-          rm -f compressed-jpg compressed-jpg-gui
+          rm -f tiu-compressed-jpg tiu-compressed-jpg-gui
           # Linux und Windows müssen vollständig sein; macOS darf fehlen (siehe oben)
           for a in linux-x64.tar.gz linux-x64-cli-only.tar.gz windows-x64.zip windows-arm64.zip; do
-            ls compressed-jpg-*-$a >/dev/null || { echo "::error::Paket fehlt: $a"; exit 1; }
+            ls tiu-compressed-jpg-*-$a >/dev/null || { echo "::error::Paket fehlt: $a"; exit 1; }
           done
-          ls compressed-jpg-*-macos.tar.gz >/dev/null 2>&1 || echo "::warning::macOS-Paket fehlt – lokal bauen und mit gh release upload anhängen"
-          sha256sum compressed-jpg-* > SHA256SUMS.txt
+          ls tiu-compressed-jpg-*-macos.tar.gz >/dev/null 2>&1 || echo "::warning::macOS-Paket fehlt – lokal bauen und mit gh release upload anhängen"
+          sha256sum tiu-compressed-jpg-* > SHA256SUMS.txt
           cat SHA256SUMS.txt
       - name: Release anlegen
         env:
@@ -168,5 +168,5 @@ jobs:
         run: |
           notes=(--generate-notes)
           [ -f "docs/releases/$GITHUB_REF_NAME.md" ] && notes=(--notes-file "docs/releases/$GITHUB_REF_NAME.md")
-          gh release create "$GITHUB_REF_NAME" dist/compressed-jpg-* dist/SHA256SUMS.txt \
-            --repo "$GITHUB_REPOSITORY" --title "Compressed JPG $GITHUB_REF_NAME" "${notes[@]}"
+          gh release create "$GITHUB_REF_NAME" dist/tiu-compressed-jpg-* dist/SHA256SUMS.txt \
+            --repo "$GITHUB_REPOSITORY" --title "TIU Compressed JPG $GITHUB_REF_NAME" "${notes[@]}"

@@ -1,10 +1,10 @@
-# PLAN – Compressed JPG: wahrnehmungsgesteuerte JPEG-Optimierung in Rust
+# PLAN – TIU Compressed JPG: wahrnehmungsgesteuerte JPEG-Optimierung in Rust
 
-Stand: 2026-12-04 · Status: **M0–M3 umgesetzt (v0.1.0), M4a (verlustfreies Neuverpacken), M4b (progressiv aus Koeffizienten) und M4c (Neuquantisierung im DCT-Raum) umgesetzt (v0.2.0), M4d (Trellis-Quantisierung, JPEG- und Pixel-Eingaben) und M4e (Tabellenform psnr-hvs) umgesetzt (v0.3.0); Tabellen je Bild untersucht und verworfen; M4f Geschwindigkeit (−25 % Korpus, bytegleich, v0.3.1); M4g Trellis wieder aus (Detailverlust, v0.3.2); M4h Schwellen neu (standard 84/80, Qualität wie die Referenz, v0.3.3); M5 PDF zu JPG (v0.4.0)** · Es gilt das Framework: `/Volumes/2TB extern/Claude Projekte/Dokumentation/FRAMEWORK.md` (Referenzprojekt: Compressed PDF)
+Stand: 2026-12-04 · Status: **M0–M3 umgesetzt (v0.1.0), M4a (verlustfreies Neuverpacken), M4b (progressiv aus Koeffizienten) und M4c (Neuquantisierung im DCT-Raum) umgesetzt (v0.2.0), M4d (Trellis-Quantisierung, JPEG- und Pixel-Eingaben) und M4e (Tabellenform psnr-hvs) umgesetzt (v0.3.0); Tabellen je Bild untersucht und verworfen; M4f Geschwindigkeit (−25 % Korpus, bytegleich, v0.3.1); M4g Trellis wieder aus (Detailverlust, v0.3.2); M4h Schwellen neu (standard 84/80, Qualität wie die Referenz, v0.3.3); M5 PDF zu JPG (v0.4.0); Umbenennung in TIU Compressed JPG (v0.5.0)** · Es gilt das Framework: `/Volumes/2TB extern/Claude Projekte/Dokumentation/FRAMEWORK.md` (Referenzprojekt: Compressed PDF)
 
 Ziel: Bilder (JPEG, PNG, TIFF, WebP, …) als JPEG in **kleinstmöglicher Dateigröße** speichern, **ohne sichtbaren Detailverlust** und **ohne die Pixelmaße zu ändern** – vergleichbar mit kommerziellen Wahrnehmungs-Optimierern. Desktop-App (egui) + Kommandozeile, offline, reines Rust.
 
-Name (Vorschlag): **Compressed JPG** · Slug `compressed-jpg` · Binaries `compressed-jpg`, `compressed-jpg-gui`, `compressed-jpg-eval` · Bundle-ID `org.compressedjpg.gui` · Untertitel EN/DE: „Smart Perceptual JPEG Optimization“ / „Intelligente wahrnehmungsgesteuerte JPEG-Optimierung“ · Fenstertitel `Compressed JPG – Smart Perceptual JPEG Optimization` · Ausgabe `foto-compressed.jpg` neben dem Original.
+Name (Vorschlag): **TIU Compressed JPG** · Slug `tiu-compressed-jpg` · Binaries `tiu-compressed-jpg`, `tiu-compressed-jpg-gui`, `tiu-compressed-jpg-eval` · Bundle-ID `org.tiucompressedjpg.gui` · Untertitel EN/DE: „Smart Perceptual JPEG Optimization“ / „Intelligente wahrnehmungsgesteuerte JPEG-Optimierung“ · Fenstertitel `TIU Compressed JPG – Smart Perceptual JPEG Optimization` · Ausgabe `foto-compressed.jpg` neben dem Original.
 
 **Freigabe 2026-11-30:** Alle Rückfragen F1–F9 in Abschnitt 1 sind **mit dem vorgeschlagenen Default entschieden**. Änderung dabei: Der deutsche Untertitel lautet kürzer „Intelligente JPEG-Optimierung“ (der lange passte nicht neben „Website“ in die Kopfzeile). Icon: Entwurf P1.
 
@@ -79,23 +79,23 @@ Korpus `standard` (A/B gegen M4b, `results/m4b-standard` → `m4c3-standard`): 6
 
 **Release v0.1.0 (2026-11-30):** GitHub teilte seit dem Morgen keinen macOS-Rechner mehr zu (alle vier Repos, `macos-latest` und `macos-15`; GitHub meldete keine Störung). Release-Workflow daher so, dass macOS fehlen darf (`continue-on-error` für die Apple-Builds und den Universal-Job, Release-Job läuft mit vollständigen Linux/Windows-Paketen). Das macOS-Paket wurde lokal gebaut wie im Workflow (Universal arm64 + x86_64, App, Lizenzen, `COPYFILE_DISABLE=1 tar`), geprüft (nur Systembibliotheken, `plutil`, `codesign -v`, Testbild auf beiden Architekturen mit denselben SHA-256 wie Linux/Windows in der CI) und mit `gh release upload` angehängt; `SHA256SUMS.txt` um die macOS-Zeile ergänzt.
 
-**Plattform-CI (2026-11-30):** GitHub Actions auf Linux, Windows (x64/ARM64-Build) und macOS (Universal) mit fmt, Clippy, Tests, cargo-deny, Prüfung auf Systembibliotheken; neuer Job `plattformvergleich`: synthetisches Testbild (`--example testbild`, PNG und JPEG 4:2:2) auf Linux (statische CLI unter Alpine), Windows x64, macOS arm64 und x86_64 komprimieren, Ergebnisse müssen bytegleich sein. Lokal gefunden und behoben: `jpeg-decoder` rechnete auf x86 mit SSSE3 anders als auf ARM → Feature `platform_independent` (Ausgaben auf Apple Silicon unverändert). Repo öffentlich als `Marduk4all/compressed-jpg` mit frischem erstem Commit (die lokale Vorgeschichte enthielt private Dateinamen; sie bleibt lokal im Zweig `lokal-verlauf`).
+**Plattform-CI (2026-11-30):** GitHub Actions auf Linux, Windows (x64/ARM64-Build) und macOS (Universal) mit fmt, Clippy, Tests, cargo-deny, Prüfung auf Systembibliotheken; neuer Job `plattformvergleich`: synthetisches Testbild (`--example testbild`, PNG und JPEG 4:2:2) auf Linux (statische CLI unter Alpine), Windows x64, macOS arm64 und x86_64 komprimieren, Ergebnisse müssen bytegleich sein. Lokal gefunden und behoben: `jpeg-decoder` rechnete auf x86 mit SSSE3 anders als auf ARM → Feature `platform_independent` (Ausgaben auf Apple Silicon unverändert). Repo öffentlich als `Marduk4all/tiu-compressed-jpg` mit frischem erstem Commit (die lokale Vorgeschichte enthielt private Dateinamen; sie bleibt lokal im Zweig `lokal-verlauf`).
 
 **Stand M3 abgeschlossen (2026-11-30):**
 - **Einstellungen** werden gespeichert (`settings.toml` im Konfig-Ordner nach FRAMEWORK §2): Sprache, Profil, Schalter; Profilwerte nur bei angepassten Feineinstellungen, sonst immer frisch aus dem eingebauten Profil (neue Versionen bringen ihre abgestimmten Werte mit).
 - **Feineinstellungen** (aufklappbar): Qualität im Mittel, schlechteste Stellen, Zuschlag glatte Flächen, Farbgrenze ΔE, Mindestersparnis, Bilder gleichzeitig, Farbauflösung; Profil zeigt dann „angepasst“, „Profilwerte wiederherstellen“.
-- **Drop aufs Programm-Icon** (macOS, `open_files.rs` aus Compressed PDF): startet sofort. Geprüft mit `open -a "Compressed JPG.app" foto.jpg` – Datei wurde komprimiert.
+- **Drop aufs Programm-Icon** (macOS, `open_files.rs` aus Compressed PDF): startet sofort. Geprüft mit `open -a "TIU Compressed JPG.app" foto.jpg` – Datei wurde komprimiert.
 - **Vorher/Nachher-Fenster** je Ergebnis („Vergleichen“): Übersicht zum Wählen der Stelle, Ausschnitte in 100/200/400 % pixelgenau (Bildpixel = Bildschirmpixel), nebeneinander, Umschalten (Leertaste/Klick) oder Differenz ×8; Bilder laden im Hintergrund, nur der sichtbare Ausschnitt wird als Textur hochgeladen; passt sich der Fenstergröße an.
 - **macOS-Programm** per `scripts/macos-app.sh` (Icon, Dokumenttypen, Ad-hoc-Signatur) – `plutil` und `codesign -v` ohne Fehler.
 - GUI-Tests: Barrierefreiheit inkl. Feineinstellungen; Ende-zu-Ende komprimieren + Vergleich öffnen.
-- **Ausgabe geändert (Wunsch des Inhabers, 2026-11-30):** Unterordner `Compressed JPG` neben dem Original, Datei `<Name>_c.jpg` (statt `<Name>-compressed.jpg` daneben). Ergebnisordner werden beim Einlesen übersprungen, Stapel-Ausgabenamen sind vorab eindeutig. Ablegen ins Fenster und „Bilder laden …“ starten jetzt sofort (wie das Programm-Icon); während eines Laufs hinzugefügte Dateien schließen automatisch an. Geprüft: Ordner mit Unterordner aufs Programm-Icon → je Ordner ein `Compressed JPG` mit `_c.jpg`. Entscheidung des Inhabers: Bei erneuter Ausführung werden die Originale wieder bearbeitet und als `_c-2.jpg`, `_c-3.jpg` … abgelegt (nichts wird übersprungen oder überschrieben).
-- Programmversion in der Kopfzeile (`v0.1.0` neben dem Namen) und im Fenstertitel; Quelle `[workspace.package] version` (auch `CFBundleShortVersionString`). Start ohne Terminal: immer über `Compressed JPG.app` (Doppelklick, Dock, Launchpad) – das nackte Binary `target/release/compressed-jpg-gui` öffnet im Finder ein Terminal und ist nur für die Entwicklung.
+- **Ausgabe geändert (Wunsch des Inhabers, 2026-11-30):** Unterordner `TIU Compressed JPG` neben dem Original, Datei `<Name>_c.jpg` (statt `<Name>-compressed.jpg` daneben). Ergebnisordner werden beim Einlesen übersprungen, Stapel-Ausgabenamen sind vorab eindeutig. Ablegen ins Fenster und „Bilder laden …“ starten jetzt sofort (wie das Programm-Icon); während eines Laufs hinzugefügte Dateien schließen automatisch an. Geprüft: Ordner mit Unterordner aufs Programm-Icon → je Ordner ein `TIU Compressed JPG` mit `_c.jpg`. Entscheidung des Inhabers: Bei erneuter Ausführung werden die Originale wieder bearbeitet und als `_c-2.jpg`, `_c-3.jpg` … abgelegt (nichts wird übersprungen oder überschrieben).
+- Programmversion in der Kopfzeile (`v0.1.0` neben dem Namen) und im Fenstertitel; Quelle `[workspace.package] version` (auch `CFBundleShortVersionString`). Start ohne Terminal: immer über `TIU Compressed JPG.app` (Doppelklick, Dock, Launchpad) – das nackte Binary `target/release/tiu-compressed-jpg-gui` öffnet im Finder ein Terminal und ist nur für die Entwicklung.
 
 **Verkürzte Suche (2026-11-30):** Das Farbverhältnis 1,0 wird über den ganzen Bereich gesucht, die übrigen parallel in einem Fenster ±20 % um dessen Ergebnis (wird bei Bedarf erweitert). Prüfung: alle 22 Korpusbilder **bytegleich** zur vorherigen Ausgabe. Stapel aus 8 Fotos 27,5 s → 24,5 s; insgesamt seit Beginn der Optimierung 31,6 s → 24,5 s (−23 %), CPU-Zeit −12 %.
 
 **Entscheidung GPU (2026-11-30):** keine Grafikkarte. Ergebnisse wären treiber- und modellabhängig (nicht mehr bytegleich über Rechner), die statische Linux-CLI und Rechner ohne passende GPU bräuchten einen zweiten Rechenweg, SSIMULACRA2 müsste mit anderem Weichzeichner nachgebaut und neu kalibriert werden – für ≈ 1,5–2× Tempo. Vorgabe des Inhabers: keine Kompromisse bei Qualität und Kompatibilität.
 
-**Später (für ein stärkeres Modell) – Abnahmeregel für jeden Punkt:** `compressed-jpg-eval run` auf `corpus/private` ohne Rückschritt bei Größe, SSIMULACRA2 (Mittel/p5) und ΔE 99 % gegenüber dem letzten Stand; Ausgabe bytegleich über alle Plattformen (CI-Vergleich); Pflicht-Befehle grün.
+**Später (für ein stärkeres Modell) – Abnahmeregel für jeden Punkt:** `tiu-compressed-jpg-eval run` auf `corpus/private` ohne Rückschritt bei Größe, SSIMULACRA2 (Mittel/p5) und ΔE 99 % gegenüber dem letzten Stand; Ausgabe bytegleich über alle Plattformen (CI-Vergleich); Pflicht-Befehle grün.
 1. **SSIMULACRA2 beschleunigen** (≈ 55 % der Rechenzeit): eigene SIMD-Umsetzung (NEON/SSE/AVX über `std::arch` oder portable SIMD), **bitgenau** zur Crate `ssimulacra2` 0.5 (gleiche Rechenreihenfolge), sonst nicht übernehmen.
 2. **M4 Koeffizienten-Weg:** eigener JPEG-Entropie-Decoder bis zu den DCT-Koeffizienten; damit verlustfreies Neuverpacken (`lossless`-Profil), Neuquantisierung direkt im DCT-Raum (Farbtreue wie die Referenz bei PA160380, kein Rundungsverlust über Pixel), Trellis-Quantisierung, je Bild angepasste Tabellen.
 3. **Plattformgleichheit absichern:** `powf`/`cbrt`/`exp` in eigenem Code und in `yuvxyb`/`ssimulacra2` können zwischen x86 und ARM abweichen – CI-Hashvergleich; bei Abweichung durch eigene, plattformunabhängige Rechenwege (Tabellen, IEEE-exakte Grundoperationen) ersetzen.
@@ -119,11 +119,11 @@ Farbe (2026-11-30, `--example color`: CIEDE2000 auf 8×8-Block-Mittelwerten): SS
 
 Offen für M4: Bei gleicher Dateigröße ist die Referenz auf einigen Bildern etwas besser (z. B. PA160380: 85,4 statt 83,1; Museum 013: 82,7 statt 81,1) – vermutlich je Bild angepasste Quantisierungstabellen. Ansätze: Trellis-Quantisierung, Tabellenoptimierung je Bild. Der geplante eigene Blockartefakt-Detektor ist durch den Glattflächen-Zuschlag vorerst nicht nötig.
 
-Werkzeug: `cargo run --release -p compressed-jpg-eval -- run corpus/private -p standard -o results/x [--matched] [--tiles] [--save-images]` → `report.md`, `results.json` (+ Kachel-CSV); `… -- ab results/a results/b`.
+Werkzeug: `cargo run --release -p tiu-compressed-jpg-eval -- run corpus/private -p standard -o results/x [--matched] [--tiles] [--save-images]` → `report.md`, `results.json` (+ Kachel-CSV); `… -- ab results/a results/b`.
 
 **Stand M1 (2026-11-30) – Ergebnisse und Entscheidungen:**
 
-| Bild (Panasonic, 4:2:2, Qualität ≈ 98) | Original | Referenz | Compressed JPG `standard` | SSIMULACRA2 Mittel / p5: Referenz → wir |
+| Bild (Panasonic, 4:2:2, Qualität ≈ 98) | Original | Referenz | TIU Compressed JPG `standard` | SSIMULACRA2 Mittel / p5: Referenz → wir |
 |---|---|---|---|---|
 | P1062411 (3024 × 2016, Filz) | 3,81 MB | 1,13 MB | 1,58 MB | 79,7 / 75,8 → 85,2 / 82,5 |
 | P1062412 (3024 × 2016) | 3,66 MB | 1,06 MB | 0,89 MB | 87,8 / 82,7 → 85,8 / 81,1 |
@@ -141,12 +141,14 @@ Entscheidungen in M1:
 - **Schwellen** `best` 90/87, `standard` 85/80, `small` 80/74 (Mittel/p5) – vorläufig, Sichtprüfung in M2.
 - **MPF-Vorschaubild** (≈ 1 MB, an Kamera-JPEGs angehängt) und das MPF-Segment entfallen (die Referenz lässt einen ins Leere zeigenden MPF-Verweis stehen). Adobe-APP14 entfällt. **EXIF-Vorschaubild bleibt vorerst** (Entfernen braucht einen IFD1-Umbau, später).
 - Profil `lossless` meldet bei JPEG-Eingaben „not implemented yet (M4)“. Die GUI ruft die Kompression noch im GUI-Thread auf (Fenster blockiert 1–2 s je Bild) – Arbeits-Thread mit Fortschritt kommt in M3.
-- Entwicklerwerkzeuge bis M2: `cargo run --release -p compressed-jpg-engine --example probe -- original.jpg [referenz.jpg]` (Tabellen/Skalierung abtasten) und `--example crops -- original a b out.png` (schlechteste Kacheln nebeneinander), `--example diff -- original präfix a.jpg [b.jpg …]` (PSNR, mittlere/maximale Abweichung, Anteil Pixel > 2/5/10, verstärktes Differenzbild) und `--example matched -- original referenz.jpg aus.jpg` (unsere Fassung mit gleicher Dateigröße wie die Referenz).
+- Entwicklerwerkzeuge bis M2: `cargo run --release -p tiu-compressed-jpg-engine --example probe -- original.jpg [referenz.jpg]` (Tabellen/Skalierung abtasten) und `--example crops -- original a b out.png` (schlechteste Kacheln nebeneinander), `--example diff -- original präfix a.jpg [b.jpg …]` (PSNR, mittlere/maximale Abweichung, Anteil Pixel > 2/5/10, verstärktes Differenzbild) und `--example matched -- original referenz.jpg aus.jpg` (unsere Fassung mit gleicher Dateigröße wie die Referenz).
 - **Pixelvergleich bei gleicher Dateigröße wie die Referenz:** PSNR (dB, wir / Referenz) P1062411 34,61 / 34,70 · P1062412 42,68 / 42,34 · P1053683 40,89 / 40,89 (wir 3 % kleiner) · P1053684 43,58 / 42,46. Unser Kodierer ist pro Byte mindestens gleichwertig; die Größenunterschiede in der Tabelle oben kommen allein aus der gewählten Zielqualität.
 
 ---
 
-**Stand M5 (2026-12-04) – PDF zu JPG (auf Wunsch des Inhabers):** Jede PDF ergibt `Compressed JPG/<Name>/<Name>_NN.jpg`, ein JPEG je Seite, in der Auflösung des Originals; Renderer `hayro` (neue Abhängigkeit, freigegeben). Begründung, Auflösungsregel, Decoder-Fehler samt Umgehung und Grenzen: `docs/adr/0010-pdf-input.md`. Offen: Plattformgleichheit für PDF nicht geprüft; reine Textseiten verfehlen oft das Ziel und werden mit `quality_max` geschrieben.
+**Stand Umbenennung (2026-12-04, auf Wunsch des Inhabers):** Neuer Name für Programm, Projekt und Repo: **TIU Compressed JPG** (TIU = „Tools I Use“), Slug `tiu-compressed-jpg`, Bundle-ID `org.tiucompressedjpg.gui`, Ergebnisordner und JPEG-Kennung entsprechend. Keine Übernahme alter Einstellungen und kein Hinweis auf den früheren Namen (Wunsch des Inhabers). Version 0.5.0.
+
+**Stand M5 (2026-12-04) – PDF zu JPG (auf Wunsch des Inhabers):** Jede PDF ergibt `TIU Compressed JPG/<Name>/<Name>_NN.jpg`, ein JPEG je Seite, in der Auflösung des Originals; Renderer `hayro` (neue Abhängigkeit, freigegeben). Begründung, Auflösungsregel, Decoder-Fehler samt Umgehung und Grenzen: `docs/adr/0010-pdf-input.md`. Offen: Plattformgleichheit für PDF nicht geprüft; reine Textseiten verfehlen oft das Ziel und werden mit `quality_max` geschrieben.
 
 Direkt übergebene Ergebnisse werden erneut bearbeitet; weil sich Verluste addieren (Beispielfoto, `standard`: gegen das Original 85 → 61 nach fünf Durchläufen), tragen verlustbehaftete Ergebnisse eine Kennung (COM), und ein erneuter Durchlauf wird in App und Kommandozeile gewarnt.
 
@@ -168,7 +170,7 @@ Direkt übergebene Ergebnisse werden erneut bearbeitet; weil sich Verluste addie
 
 | # | Frage | Warum wichtig | Vorgeschlagener Default |
 |---|-------|---------------|-------------------------|
-| F1 | **Name und Palette:** „Compressed JPG“ passt zum Ordner und zur Benennungsregel, teilt aber das Partizip mit Compressed PDF. Neue Produktfamilie „Fotos“ → neue Farbe. | Name, Slug, Repo, Icon hängen daran. | Name **Compressed JPG**. Palette ~~Ozeanblau/Himmelblau~~ → **geändert 2026-11-30: rote Palette wie Compressed PDF** (Wunsch des Inhabers). Icon: **Q6** – Hydraulikpresse fährt auf den Schriftzug „JPG“ herunter (Bewegungslinien; statt Foto-Symbol). In die Palettentabelle des Frameworks eintragen. |
+| F1 | **Name und Palette:** „TIU Compressed JPG“ passt zum Ordner und zur Benennungsregel, teilt aber das Partizip mit Compressed PDF. Neue Produktfamilie „Fotos“ → neue Farbe. | Name, Slug, Repo, Icon hängen daran. | Name **TIU Compressed JPG**. Palette ~~Ozeanblau/Himmelblau~~ → **geändert 2026-11-30: rote Palette wie Compressed PDF** (Wunsch des Inhabers). Icon: **Q6** – Hydraulikpresse fährt auf den Schriftzug „JPG“ herunter (Bewegungslinien; statt Foto-Symbol). In die Palettentabelle des Frameworks eintragen. |
 | F2 | **Neue Abhängigkeiten** (Framework: nur nach Rückfrage): Bilddecoder und Qualitätsmaß. | Ohne Decoder keine PNG/TIFF/WebP-Eingabe; ohne Wahrnehmungsmaß keine automatische Qualitätswahl. | `zune-jpeg` (JPEG-Decoder, auch progressiv, liefert ICC/EXIF), `png`, `tiff` (wie Compressed PDF), `image-webp`, `gif` (optional), `jpeg-encoder` 0.7 (wie Compressed PDF, für M1), `ssimulacra2` (BSD-2, reines Rust, Wahrnehmungsmaß). Kein `image`-Sammelcrate, um fremden Code klein zu halten. Lizenz/Stand jeder Crate wird vor Aufnahme geprüft (`cargo deny`). |
 | F3 | **HEIC/HEIF (iPhone-Fotos) und RAW:** Es gibt keinen brauchbaren reinen Rust-Decoder für HEIC (HEVC). | iPhone-Fotos sind ein häufiger Anwendungsfall. | **Nicht im MVP.** Später optional nur auf macOS über das System-Framework ImageIO (wie das Apple-Event-Modul in Compressed PDF: dünne `unsafe`-Schicht, in `CLAUDE.md` namentlich). RAW nicht. Nicht unterstützte Dateien werden gemeldet und übersprungen. |
 | F4 | **Was, wenn das Ergebnis nicht kleiner wird** (Original ist schon stark komprimiert)? | Kommerzielle Optimierer melden dann „bereits optimiert“. | Ist die Ersparnis < 3 % (einstellbar), wird **keine** Datei geschrieben, Status „bereits optimal“. Ausgabe nie größer als das Original. |
@@ -176,7 +178,7 @@ Direkt übergebene Ergebnisse werden erneut bearbeitet; weil sich Verluste addie
 | F6 | **Metadaten:** EXIF (Datum, Kamera, GPS), ICC-Farbprofil, XMP, IPTC. | ICC muss bleiben, sonst ändern sich Farben (Display-P3!). GPS ist privat. | ICC, EXIF (inkl. Orientierung), XMP, IPTC **unverändert übernehmen**; eingebettete EXIF-Vorschaubilder entfernen (spart oft 10–60 KB). Option „Metadaten entfernen (außer Farbprofil und Ausrichtung)“. Pixel werden **nie gedreht**: Orientierungs-Tag bleibt, Maße bleiben identisch. |
 | F7 | **Eingaben mit Transparenz / 16 Bit / CMYK / Graustufen** | JPEG kann kein Alpha; CMYK-JPEGs sind selten. | Alpha → auf Weiß reduziert, mit Warnung. 16 Bit → 8 Bit. Graustufen → Graustufen-JPEG (1 Kanal, kleiner). CMYK-JPEG → bleibt CMYK (Koeffizienten-Weg, M4) oder wird übersprungen. |
 | F8 | **Vorher/Nachher-Ansicht in der GUI:** Compressed PDF hat sie gestrichen; das Framework empfiehlt A/B, „wo es zum Produkt passt“. | Bei Fotos ist der Vergleich das Hauptargument. | Ja, aber schlank in M3: Klick auf eine Ergebniszeile öffnet einen Vergleich (Umschalten Original/Ergebnis per Taste oder Schieber, 100 %-Zoom, Ausschnitt verschiebbar). |
-| F9 | **Format der Vergleichsbilder:** Du hast Vergleichsbilder (vermutlich Original + Ergebnis eines kommerziellen Optimierers). | Bestimmt den Aufbau von `compressed-jpg-eval`. | Ablage in `corpus/private/` (ignoriert), je Bild: `<name>.<ext>` (Original) und `<name>.ref.jpg`. Andere Namensschemata lassen sich per Regel abbilden – bitte Beispiel zeigen. Das Referenz-Programm ist auf diesem Mac installiert; fehlende Referenzen können damit erzeugt werden. |
+| F9 | **Format der Vergleichsbilder:** Du hast Vergleichsbilder (vermutlich Original + Ergebnis eines kommerziellen Optimierers). | Bestimmt den Aufbau von `tiu-compressed-jpg-eval`. | Ablage in `corpus/private/` (ignoriert), je Bild: `<name>.<ext>` (Original) und `<name>.ref.jpg`. Andere Namensschemata lassen sich per Regel abbilden – bitte Beispiel zeigen. Das Referenz-Programm ist auf diesem Mac installiert; fehlende Referenzen können damit erzeugt werden. |
 
 Weitere Annahmen ohne Rückfrage:
 - Deterministisch: gleiche Eingabe + Einstellungen → bytegleiches JPEG (Framework §1). Gilt auch für die Qualitätssuche (feste Reihenfolge, keine Zeit-Abbrüche).
@@ -239,11 +241,11 @@ Entwicklungswerkzeuge zur Gegenprüfung (nie im Produkt): `cjpeg`/`jpegtran`/`dj
 Angelegt mit `Dokumentation/neues-projekt.sh` (Achtung: Das Skript verlangt einen leeren Zielordner – `PLAN.md` vorher kurz verschieben).
 
 ```
-compressed-jpg-cli ──┐
-compressed-jpg-gui ──┴─> compressed-jpg-engine ──> compressed-jpg-codec ─┐
-                          ├─> compressed-jpg-io ─────────────────────────┼─> compressed-jpg-core
-                          └─> compressed-jpg-metric ─────────────────────┘
-compressed-jpg-eval (tools/, nie ausgeliefert)
+tiu-compressed-jpg-cli ──┐
+tiu-compressed-jpg-gui ──┴─> tiu-compressed-jpg-engine ──> tiu-compressed-jpg-codec ─┐
+                          ├─> tiu-compressed-jpg-io ─────────────────────────┼─> tiu-compressed-jpg-core
+                          └─> tiu-compressed-jpg-metric ─────────────────────┘
+tiu-compressed-jpg-eval (tools/, nie ausgeliefert)
 ```
 
 | Crate | Aufgabe |
@@ -253,9 +255,9 @@ compressed-jpg-eval (tools/, nie ausgeliefert)
 | `-codec` | JPEG-Encoder-Schicht (M1 `jpeg-encoder`, M4 eigener mit Trellis), Quantisierungstabellen, Qualitätsschätzung aus Tabellen, Koeffizienten-Transcoder. |
 | `-metric` | SSIMULACRA2 global + Kacheln, Blockartefakt-Detektor, `Verdict { global, tile_p5, blockiness, pass }`. |
 | `-engine` | `job::run_job`: pro Datei laden → Kandidaten suchen → bestes Ergebnis schreiben → `FileReport`. Eingebaute Profile `profiles/*.toml`. Von CLI und GUI gemeinsam genutzt. |
-| `-cli` | `compressed-jpg compress <dateien|ordner> [-p standard] [-o …] [--strip-metadata] [--report json]`, `dump-config`. |
+| `-cli` | `tiu-compressed-jpg compress <dateien|ordner> [-p standard] [-o …] [--strip-metadata] [--report json]`, `dump-config`. |
 | `-gui` | eframe/egui nach Framework §6 (Vorlagen `theme.rs`, `i18n.rs`, `flags.rs`, `header.rs`), `open_files.rs` aus Compressed PDF (Drop aufs Icon), `settings.rs`, Vergleichsansicht (M3). |
-| `tools/compressed-jpg-eval` | Korpus-Läufe, Vergleich mit der Referenz, A/B zwischen Versionen (§7). |
+| `tools/tiu-compressed-jpg-eval` | Korpus-Läufe, Vergleich mit der Referenz, A/B zwischen Versionen (§7). |
 
 ---
 
@@ -277,9 +279,9 @@ Erwartete Laufzeit (Zielwert): 24-Megapixel-Foto ≤ 3 s auf Apple Silicon (8 Ko
 
 Nach Framework §6, Aufbau wie Compressed PDF:
 
-- **Kopfzeile:** Icon, „Compressed JPG“, Untertitel mit Hover-Erklärung (EN/DE), Website-Link (Phase 1: Repo), DE/EN-Flaggen; Startsprache Englisch.
+- **Kopfzeile:** Icon, „TIU Compressed JPG“, Untertitel mit Hover-Erklärung (EN/DE), Website-Link (Phase 1: Repo), DE/EN-Flaggen; Startsprache Englisch.
 - **(1) Dateien:** großes Drop-Feld (Dateien und Ordner), Knopf „Dateien laden …“, Drop aufs App-Icon.
-- **(2) Einstellungen:** Profilwahl (`lossless`/`best`/`standard`/`small`), Schalter „Metadaten entfernen“, aufklappbare Feineinstellungen (Schwellen, Mindestersparnis, Unterabtastung erzwingen, Threads); gespeichert in `<Konfig-Ordner>/compressed-jpg/settings.toml`, eigene Profile möglich.
+- **(2) Einstellungen:** Profilwahl (`lossless`/`best`/`standard`/`small`), Schalter „Metadaten entfernen“, aufklappbare Feineinstellungen (Schwellen, Mindestersparnis, Unterabtastung erzwingen, Threads); gespeichert in `<Konfig-Ordner>/tiu-compressed-jpg/settings.toml`, eigene Profile möglich.
 - **(3) Ergebnis:** Liste je Datei: Name, vorher → nachher, Ersparnis in % und Faktor, Status (OK / bereits optimal / Fehler); Summenzeile. Klick → Vergleichsansicht (M3).
 - **Untere Leiste:** Fortschritt, Abbrechen, Hauptknopf „Komprimieren“.
 - Pflicht: `tests/accessibility.rs` (beide Sprachen), `examples/screenshots.rs`.
@@ -288,7 +290,7 @@ Nach Framework §6, Aufbau wie Compressed PDF:
 
 ## 7. Bewertung und Vergleich mit der Referenz
 
-`compressed-jpg-eval` (Werkzeug, nie ausgeliefert):
+`tiu-compressed-jpg-eval` (Werkzeug, nie ausgeliefert):
 
 - `run corpus/private -p standard -o results/x` – je Bild: Größe Original / unser Ergebnis / Referenz, SSIMULACRA2 global und Kachel-Perzentil gegen das Original, PSNR, gewählte `q`/Unterabtastung, Laufzeit → `results.json` + `report.md`.
 - `ab results/a results/b` – Vergleich zweier Versionen; `check` → Exit 1 bei Rückschritt.
@@ -308,9 +310,9 @@ Nach Framework §6, Aufbau wie Compressed PDF:
 
 | M | Inhalt | Fertig, wenn |
 |---|---|---|
-| **M0 Projekt anlegen** | `neues-projekt.sh`, `CLAUDE.md`, Workspace-Gerüst, `deny.toml`, kurzes README EN/DE (Phase 1), Palette ins Framework, Icon-Entwürfe, `git init`; öffentliches Repo `Marduk4all/compressed-jpg` **nach deiner Bestätigung**. Vergleichsbilder nach `corpus/private/`. | Pflicht-Befehle grün, Icon gewählt |
+| **M0 Projekt anlegen** | `neues-projekt.sh`, `CLAUDE.md`, Workspace-Gerüst, `deny.toml`, kurzes README EN/DE (Phase 1), Palette ins Framework, Icon-Entwürfe, `git init`; öffentliches Repo `Marduk4all/tiu-compressed-jpg` **nach deiner Bestätigung**. Vergleichsbilder nach `corpus/private/`. | Pflicht-Befehle grün, Icon gewählt |
 | **M1 Kern + CLI** | Decoder, Metadaten-Durchreichen, `jpeg-encoder` mit optimierter Huffman/progressiv, Qualitätssuche mit SSIMULACRA2 global + Kacheln, Profile, Namensschema, „bereits optimal“. | CLI läuft auf dem Korpus, Kriterium 1 erfüllt, Größe ≤ 115 % der Referenz |
-| **M2 Bewertung** | `compressed-jpg-eval run/ab/check`, Crops, Kalibrierung der Schwellen gegen die Referenz, Blockartefakt-Detektor, 4:2:0/4:4:4-Entscheidung. | Bericht über den Korpus, Kriterium 3 erfüllt |
+| **M2 Bewertung** | `tiu-compressed-jpg-eval run/ab/check`, Crops, Kalibrierung der Schwellen gegen die Referenz, Blockartefakt-Detektor, 4:2:0/4:4:4-Entscheidung. | Bericht über den Korpus, Kriterium 3 erfüllt |
 | **M3 GUI** | Komplette GUI nach §6, Drop aufs Icon, Einstellungen speichern, Vergleichsansicht, Barrierefreiheitstest, Screenshots, `macos-app.sh`. | App läuft auf macOS, Test grün |
 | **M4 Mehr Kompression** | Eigener Encoder: Wahrnehmungs-Quanttabellen, Trellis-Quantisierung, optimierte progressive Scans; Koeffizienten-Transcoder (`lossless`-Profil, CMYK). Regelmäßig mit `eval check` gegen M2. | Größe ≤ 100 % der Referenz bei gleicher Qualität |
 | **M5 Auslieferung** | CI/Release-Workflows (Universal-Binary, Windows x64/ARM64, Linux glibc + musl-CLI), `THIRD_PARTY_LICENSES.txt`, Prototyp-Release `v0.1.0`. Optional: HEIC über ImageIO (macOS). | Release startet auf allen drei Plattformen |

@@ -1,6 +1,6 @@
 # Code of Conduct
 
-Compressed JPG is a small, friendly project. Everyone is welcome, whatever their experience, background, identity or the language they write in (English or German).
+TIU Compressed JPG is a small, friendly project. Everyone is welcome, whatever their experience, background, identity or the language they write in (English or German).
 
 ## Expected behavior
 
