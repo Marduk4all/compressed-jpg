@@ -61,6 +61,7 @@ Alle Ergebnisse halten die Schwellen des Profils `standard`; die Farbabweichung 
 - **Qualitätskontrolle:** Farbabweichung (ΔE) und PSNR je Foto mit grüner, gelber oder roter Ampel, dazu eine Vorher-Nachher-Ansicht mit Zoom.
 - **Stapel:** viele Fotos oder ganze Ordner auf das Fenster oder das Programmsymbol ziehen. Ergebnisse landen im Unterordner `Compressed JPG` als `<Name>_c.jpg` (`_c-2.jpg` …); Originale werden nie verändert oder überschrieben.
 - **Viele Formate:** JPEG, PNG, TIFF, WebP, GIF, BMP hinein – ein Standard-JPEG heraus.
+- **PDF zu JPG:** aus jeder PDF wird ein Ordner mit einem JPEG je Seite, in der Auflösung des Originals (siehe [Anleitung](docs/ANLEITUNG.md#pdf-zu-jpg)).
 - **Deterministisch und offline:** gleiche Eingabe, gleiche Ausgabe, Byte für Byte, auf jedem System und mit beliebig vielen Threads. Kein Konto, kein Hochladen, keine Telemetrie.
 - **Reines Rust:** ein Programm je Plattform, keine externen Werkzeuge.
 
@@ -78,7 +79,7 @@ Jede Schwelle lässt sich in der App unter *Feineinstellungen* anpassen, auf der
 ## Schnellstart
 
 1. Das Archiv für dein System [herunterladen](https://github.com/Marduk4all/compressed-jpg/releases/latest) und entpacken. Unter macOS **Compressed JPG.app** in den Programme-Ordner ziehen und einmal freigeben, siehe [macOS: erster Start](#macos-erster-start).
-2. Fotos oder Ordner auf das Fenster (oder das Programmsymbol) ziehen oder **Bilder laden …** klicken. Die Kompression startet sofort.
+2. Fotos oder Ordner auf das Fenster (oder das Programmsymbol) ziehen oder **Dateien laden …** klicken. Die Kompression startet sofort.
 3. Fertig: Aus `urlaub.jpg` wird `Compressed JPG/urlaub_c.jpg` im selben Ordner.
 
 | Dein Rechner | Dateiname endet auf |

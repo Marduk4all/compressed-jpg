@@ -47,7 +47,7 @@ fn every_control_has_an_accessible_name() {
             );
         }
         for label in [
-            lang.t("Bilder laden …", "Load images …"),
+            lang.t("Dateien laden …", "Load files …"),
             lang.t(
                 "Metadaten entfernen (Farbprofil und Ausrichtung bleiben)",
                 "Remove metadata (color profile and orientation are kept)",

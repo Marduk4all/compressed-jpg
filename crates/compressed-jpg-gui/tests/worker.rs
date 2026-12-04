@@ -120,3 +120,86 @@ fn cancel_and_resume() {
     assert!(h.query_by_label("Resume cancelled").is_none());
     std::fs::remove_dir_all(&dir).unwrap();
 }
+
+/// PDF ablegen: Ordner mit einem Bild je Seite, Zeile zeigt die Seitenzahl.
+#[test]
+fn pdf_pages_in_background() {
+    use compressed_jpg_io::pdf::testing::{TestPage, pdf};
+    let dir = std::env::temp_dir().join(format!("cjpg-gui-pdf-{}", std::process::id()));
+    std::fs::create_dir_all(&dir).unwrap();
+    let page = TestPage {
+        width: 100,
+        height: 60,
+        content: "BT /F 16 Tf 8 20 Td (Test) Tj ET".into(),
+        image: None,
+    };
+    let input = dir.join("brief.pdf");
+    std::fs::write(&input, pdf(&[page.clone(), page])).unwrap();
+    let mut h = Harness::builder()
+        .with_size(egui::vec2(760.0, 1400.0))
+        .allow_missing_glyphs()
+        .build_eframe(move |_cc| App::new_default());
+    h.run_steps(2);
+    let ctx = h.ctx.clone();
+    h.state_mut().add_and_start(&ctx, [input]);
+    let start = std::time::Instant::now();
+    loop {
+        h.step();
+        if matches!(
+            h.state().entries[0].status,
+            Status::Done(_) | Status::Failed(_)
+        ) && !h.state().running()
+        {
+            break;
+        }
+        assert!(start.elapsed().as_secs() < 120, "worker did not finish");
+        std::thread::sleep(std::time::Duration::from_millis(20));
+    }
+    h.run_steps(2);
+    assert!(
+        h.query_all_by_label_contains("2 pages").next().is_some(),
+        "page count missing"
+    );
+    let folder = dir.join("Compressed JPG").join("brief");
+    assert!(folder.join("brief_01.jpg").exists());
+    assert!(folder.join("brief_02.jpg").exists());
+    std::fs::remove_dir_all(&dir).unwrap();
+}
+
+/// Ein eigenes Ergebnis noch einmal ablegen: Die Zeile warnt.
+#[test]
+fn own_result_shows_warning() {
+    let dir = std::env::temp_dir().join(format!("cjpg-gui-again-{}", std::process::id()));
+    std::fs::create_dir_all(&dir).unwrap();
+    let input = photo_png(&dir);
+    let mut h = Harness::builder()
+        .with_size(egui::vec2(760.0, 1400.0))
+        .allow_missing_glyphs()
+        .build_eframe(move |_cc| App::new_default());
+    h.run_steps(2);
+    let result = dir.join("Compressed JPG").join("foto_c.jpg");
+    for file in [input, result] {
+        let ctx = h.ctx.clone();
+        h.state_mut().add_and_start(&ctx, [file]);
+        let start = std::time::Instant::now();
+        loop {
+            h.step();
+            let done = h
+                .state()
+                .entries
+                .iter()
+                .all(|e| matches!(e.status, Status::Done(_) | Status::Failed(_)));
+            if done && !h.state().running() {
+                break;
+            }
+            assert!(start.elapsed().as_secs() < 60, "worker did not finish");
+            std::thread::sleep(std::time::Duration::from_millis(20));
+        }
+    }
+    h.run_steps(2);
+    assert_eq!(
+        h.query_all_by_label_contains("already compressed").count(),
+        1
+    );
+    std::fs::remove_dir_all(&dir).unwrap();
+}

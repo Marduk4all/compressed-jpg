@@ -1,12 +1,14 @@
 # PLAN – Compressed JPG: wahrnehmungsgesteuerte JPEG-Optimierung in Rust
 
-Stand: 2026-12-01 · Status: **M0–M3 umgesetzt (v0.1.0), M4a (verlustfreies Neuverpacken), M4b (progressiv aus Koeffizienten) und M4c (Neuquantisierung im DCT-Raum) umgesetzt (v0.2.0), M4d (Trellis-Quantisierung, JPEG- und Pixel-Eingaben) und M4e (Tabellenform psnr-hvs) umgesetzt (v0.3.0); Tabellen je Bild untersucht und verworfen; M4f Geschwindigkeit (−25 % Korpus, bytegleich, v0.3.1); M4g Trellis wieder aus (Detailverlust, v0.3.2); M4h Schwellen neu (standard 84/80, Qualität wie die Referenz, v0.3.3)** · Es gilt das Framework: `/Volumes/2TB extern/Claude Projekte/Dokumentation/FRAMEWORK.md` (Referenzprojekt: Compressed PDF)
+Stand: 2026-12-04 · Status: **M0–M3 umgesetzt (v0.1.0), M4a (verlustfreies Neuverpacken), M4b (progressiv aus Koeffizienten) und M4c (Neuquantisierung im DCT-Raum) umgesetzt (v0.2.0), M4d (Trellis-Quantisierung, JPEG- und Pixel-Eingaben) und M4e (Tabellenform psnr-hvs) umgesetzt (v0.3.0); Tabellen je Bild untersucht und verworfen; M4f Geschwindigkeit (−25 % Korpus, bytegleich, v0.3.1); M4g Trellis wieder aus (Detailverlust, v0.3.2); M4h Schwellen neu (standard 84/80, Qualität wie die Referenz, v0.3.3); M5 PDF zu JPG (v0.4.0)** · Es gilt das Framework: `/Volumes/2TB extern/Claude Projekte/Dokumentation/FRAMEWORK.md` (Referenzprojekt: Compressed PDF)
 
 Ziel: Bilder (JPEG, PNG, TIFF, WebP, …) als JPEG in **kleinstmöglicher Dateigröße** speichern, **ohne sichtbaren Detailverlust** und **ohne die Pixelmaße zu ändern** – vergleichbar mit kommerziellen Wahrnehmungs-Optimierern. Desktop-App (egui) + Kommandozeile, offline, reines Rust.
 
 Name (Vorschlag): **Compressed JPG** · Slug `compressed-jpg` · Binaries `compressed-jpg`, `compressed-jpg-gui`, `compressed-jpg-eval` · Bundle-ID `org.compressedjpg.gui` · Untertitel EN/DE: „Smart Perceptual JPEG Optimization“ / „Intelligente wahrnehmungsgesteuerte JPEG-Optimierung“ · Fenstertitel `Compressed JPG – Smart Perceptual JPEG Optimization` · Ausgabe `foto-compressed.jpg` neben dem Original.
 
 **Freigabe 2026-11-30:** Alle Rückfragen F1–F9 in Abschnitt 1 sind **mit dem vorgeschlagenen Default entschieden**. Änderung dabei: Der deutsche Untertitel lautet kürzer „Intelligente JPEG-Optimierung“ (der lange passte nicht neben „Website“ in die Kopfzeile). Icon: Entwurf P1.
+
+**Änderung 2026-12-04 (Wunsch des Inhabers):** Der Untertitel wird nicht mehr übersetzt; auch die deutsche Fassung zeigt „Smart Perceptual JPEG Optimization“.
 
 **Stand M2 (2026-11-30) – adaptive Schwelle, kalibriert an 22 Fotos:**
 
@@ -143,6 +145,10 @@ Entscheidungen in M1:
 - **Pixelvergleich bei gleicher Dateigröße wie die Referenz:** PSNR (dB, wir / Referenz) P1062411 34,61 / 34,70 · P1062412 42,68 / 42,34 · P1053683 40,89 / 40,89 (wir 3 % kleiner) · P1053684 43,58 / 42,46. Unser Kodierer ist pro Byte mindestens gleichwertig; die Größenunterschiede in der Tabelle oben kommen allein aus der gewählten Zielqualität.
 
 ---
+
+**Stand M5 (2026-12-04) – PDF zu JPG (auf Wunsch des Inhabers):** Jede PDF ergibt `Compressed JPG/<Name>/<Name>_NN.jpg`, ein JPEG je Seite, in der Auflösung des Originals; Renderer `hayro` (neue Abhängigkeit, freigegeben). Begründung, Auflösungsregel, Decoder-Fehler samt Umgehung und Grenzen: `docs/adr/0010-pdf-input.md`. Offen: Plattformgleichheit für PDF nicht geprüft; reine Textseiten verfehlen oft das Ziel und werden mit `quality_max` geschrieben.
+
+Direkt übergebene Ergebnisse werden erneut bearbeitet; weil sich Verluste addieren (Beispielfoto, `standard`: gegen das Original 85 → 61 nach fünf Durchläufen), tragen verlustbehaftete Ergebnisse eine Kennung (COM), und ein erneuter Durchlauf wird in App und Kommandozeile gewarnt.
 
 ## Inhalt
 

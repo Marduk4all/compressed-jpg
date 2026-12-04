@@ -50,10 +50,8 @@ pub fn header(
                         .on_hover_text(l.t("Programmversion", "Program version"));
                 });
                 ui.label(
-                    RichText::new(l.t(
-                        "Intelligente JPEG-Optimierung",
-                        "Smart Perceptual JPEG Optimization",
-                    ))
+                    // Der Untertitel bleibt in beiden Sprachen englisch.
+                    RichText::new("Smart Perceptual JPEG Optimization")
                     .size(15.0)
                     .strong()
                     .color(theme::ACCENT2),

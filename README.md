@@ -61,6 +61,7 @@ All results hold the thresholds of the `standard` profile; the color difference 
 - **Quality check:** color difference (ΔE) and PSNR per photo with a green, yellow or red light, plus a before/after view with zoom.
 - **Batch:** drop many photos or whole folders onto the window or the app icon. Results go to a subfolder `Compressed JPG` as `<name>_c.jpg` (`_c-2.jpg` …); originals are never touched or overwritten.
 - **Many formats in:** JPEG, PNG, TIFF, WebP, GIF, BMP – a standard JPEG out.
+- **PDF to JPG:** each PDF becomes a folder with one JPEG per page, at the resolution of the original (see the [user guide](docs/GUIDE.md#pdf-to-jpg)).
 - **Deterministic and offline:** same input, same output, byte for byte, on every system and with any number of threads. No account, no upload, no telemetry.
 - **Pure Rust:** one program per platform, no external tools.
 
@@ -78,7 +79,7 @@ Every threshold can be adjusted in the app under *Fine tuning*, or on the comman
 ## Quick start
 
 1. [Download](https://github.com/Marduk4all/compressed-jpg/releases/latest) the archive for your system and unpack it. On macOS, move **Compressed JPG.app** to Applications and allow it once, see [macOS: first start](#macos-first-start).
-2. Drag photos or folders onto the window (or onto the app icon), or click **Load images …**. Compression starts right away.
+2. Drag photos or folders onto the window (or onto the app icon), or click **Load files …**. Compression starts right away.
 3. Done: `holiday.jpg` becomes `Compressed JPG/holiday_c.jpg` in the same folder.
 
 | Your computer | File name ends in |

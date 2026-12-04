@@ -8,14 +8,16 @@ Wahrnehmungsgesteuerte JPEG-Optimierung für Fotos: kleinstmögliches JPEG ohne 
 Gesamtplan und Meilensteine: `PLAN.md` (verbindlich; Abweichungen dort nachtragen). Entscheidungen: `docs/adr/`.
 
 ## Steckbrief
-- Name / Slug: `Compressed JPG` / `compressed-jpg` · Untertitel: „Smart Perceptual JPEG Optimization“ / „Intelligente JPEG-Optimierung“
+- Name / Slug: `Compressed JPG` / `compressed-jpg` · Untertitel (in beiden Sprachen englisch): „Smart Perceptual JPEG Optimization“
 - Palette: wie Compressed PDF – ACCENT `#B71C2C` (Karmin), ACCENT2 `#E85D3A` (Zinnober); `theme.rs` unverändert übernommen – eingetragen in FRAMEWORK.md §7
 - Icon: Entwurf Q6 (dunkle Hydraulikpresse fährt auf den Schriftzug „JPG“ herunter, kräftige Bewegungslinien, Schrift in normalen Proportionen), `swift scripts/make-icon.swift --assets Q6`
-- Ausgabe: Unterordner `Compressed JPG` im Ordner des Originals, Datei `<Name>_c.jpg` (`_c-2.jpg` …, nie überschreiben); Ordner `Compressed JPG` werden beim Einlesen übersprungen. Ablegen ins Fenster, aufs Programm-Icon und „Bilder laden …“ starten sofort.
+- Ausgabe: Unterordner `Compressed JPG` im Ordner des Originals, Datei `<Name>_c.jpg` (`_c-2.jpg` …, nie überschreiben); Ordner `Compressed JPG` werden beim Durchsuchen von Ordnern übersprungen; direkt übergebene Ergebnisse werden angenommen (Wunsch des Inhabers, 2026-12-04). Ablegen ins Fenster, aufs Programm-Icon und „Bilder laden …“ starten sofort.
 - Repo (öffentlich): https://github.com/Marduk4all/compressed-jpg · Website: https://marduk4all.github.io/compressed-jpg/
 - **Phase: 2 – veröffentlicht** (Freigabe durch den Inhaber 2026-12-01): Website `site/` + `pages.yml`, README/GUIDE/ANLEITUNG vollständig. Auf Website und in der Nutzer-Doku keine Vergleiche mit oder Nennungen von Konkurrenzprodukten (Wunsch des Inhabers); im ganzen Repo heißt das Vergleichsprogramm nur „Referenz“.
 
 ## Fachliche Grundsätze
+- **PDF-Eingabe** (ADR-0010): Ordner `Compressed JPG/<Name>/` mit `<Name>_NN.jpg` je Seite, Auflösung wie im Original (`io::pdf`). `io::pdf_jpeg` umgeht den zune-jpeg-Fehler im Renderer – erst entfernen, wenn hayro ≥ zune-jpeg 0.5.16 nutzt. PDF-Darstellung mit Sichtprüfung gegen macOS-Vorschau ändern.
+- **Mehrfaches Komprimieren:** verlustbehaftete Ergebnisse tragen den Kommentar „Compressed JPG (lossy)“; erneute Eingabe wird nur gewarnt, nicht gesperrt (Entscheidung des Inhabers, 2026-12-04). Messung: 5 Durchläufe `standard` fallen gegen das Original von SSIMULACRA2 85 auf 61, jeder meldet grün.
 - **Pixelmaße nie ändern**, nie drehen (Orientierungs-Tag bleibt), ICC-Profil immer übernehmen. Tests erzwingen das.
 - Qualität wird **je Bild gesucht**: mehrfach kodieren, Wahrnehmungsmaß (SSIMULACRA2 je Kachel, Mittel + 5-%-Perzentil) gegen das dekodierte Original, kleinster Kandidat über der Schwelle gewinnt. Glatte Kacheln müssen um `smooth_bonus` besser sein (Maskierung, PLAN.md „Stand M2“). Schwellen seit M4h: `small` 79/75, `standard` 84/80, `best` 88/85 – `standard` hält bei allen Vergleichsfotos die Kachelwerte der Referenz (PLAN.md „Stand M4h“); Effizienzgewinne des Kodierers gehen in Dateigröße, nicht in Qualitätsabbau. Schwellen nur mit `compressed-jpg-eval`-Lauf und Sichtprüfung ändern.
 - **Farbe eigens prüfen:** SSIMULACRA2 gewichtet Farbe schwach. Farb-Wächter `color_p99` (ΔE 2000) und getrennte Chroma-Skalierung (`chroma_ratios`, nie > 1) gehören zusammen; bei JPEG-Eingaben gleicher Unterabtastung werden die Farbebenen zurückgewonnen (`codec::chroma`).
@@ -28,7 +30,7 @@ Gesamtplan und Meilensteine: `PLAN.md` (verbindlich; Abweichungen dort nachtrage
 
 ## Struktur
 - `crates/compressed-jpg-core` – `Config`/`Thresholds`/`Subsampling`, `CancelToken`, `Error` (keine I/O)
-- `crates/compressed-jpg-io` – `decode` (JPEG über jpeg-decoder, PNG, TIFF, WebP, GIF, BMP selbst), `jpeg_markers` (Tabellen, Abtastung, APP-Segmente, MPF-Anhang), `exif` (Ausrichtung), `write` (Metadaten einsetzen, `*.part` → umbenennen), `compressed_path`, `expand_inputs`
+- `crates/compressed-jpg-io` – `decode` (JPEG über jpeg-decoder, PNG, TIFF, WebP, GIF, BMP selbst), `pdf` (Seiten rendern mit hayro), `pdf_jpeg`, `jpeg_markers` (Tabellen, Abtastung, APP-Segmente, MPF-Anhang), `exif` (Ausrichtung), `write` (Metadaten einsetzen, `*.part` → umbenennen), `compressed_path`, `expand_inputs`
 - `crates/compressed-jpg-codec` – `encode`/`encode_ycbcr` (jpeg-encoder mit eigenen, in Promille skalierten Tabellen, Luma und Chroma getrennt), `tables`, `chroma` (Farbebenen eines unterabgetasteten JPEGs zurückgewinnen), `estimate_quality`; `coeff` (DCT-Koeffizienten lesen, Baseline/progressiv schreiben), `requant` (Neuquantisierung im DCT-Raum, `rate_model`), `trellis` (Rate-Distortion-Wahl der AC-Koeffizienten), `fdct` (eigene Vorwärts-DCT in Achteln für Pixel-Eingaben mit Trellis; Farbunterabtastung und Rundung bewusst wie jpeg-encoder)
 - `crates/compressed-jpg-metric` – SSIMULACRA2 je Kachel (`tile_grid`, `select_tiles`, `tile_scores`, `verdict_with_bonus`; `ssim2`: Originalseite zwischengespeichert, bitgleich zur Crate – Hilfsfunktionen daraus unverändert übernommen, nur zusammen mit der Crate-Version ändern), `texture` (Feinstruktur für den Glattflächen-Zuschlag), `activity`, `color` (ΔE 2000 auf 8×8-Blöcken, Farb-Wächter)
 - `crates/compressed-jpg-engine` – eingebaute Profile `profiles/*.toml` (`lossless`, `best`, `standard`, `small`), `search` (Qualitätssuche auf Probekacheln + Vollprüfung), `rating` (Ampel-Grenzen ΔE/PSNR), `Engine::compress_file`/`compress_to_bytes`; Beispiele `probe`, `crops` (Entwicklerwerkzeuge bis M2)
@@ -39,6 +41,7 @@ Gesamtplan und Meilensteine: `PLAN.md` (verbindlich; Abweichungen dort nachtrage
 ## Abweichungen vom Framework
 - **Ausgabeort/-name:** Das Framework sieht `<Name>-<partizip>.<ext>` neben dem Original vor; auf Wunsch des Inhabers (2026-11-30) landen die Ergebnisse gesammelt im Unterordner `Compressed JPG` als `<Name>_c.jpg` – Originale und Ergebnisse bleiben so getrennt.
 - **Palette:** Das Framework verlangt für eine neue Produktfamilie eine neue Farbe; auf ausdrücklichen Wunsch des Inhabers (2026-11-30) nutzt Compressed JPG dieselbe rote Palette wie Compressed PDF (gleiche „Compressed“-Familie, Icon unterscheidet sich durch den Schriftzug „JPG“).
+- **Untertitel:** Das Framework sieht ihn auf Englisch und Deutsch vor; auf Wunsch des Inhabers (2026-12-04) bleibt er auch in der deutschen Oberfläche und auf der deutschen Website englisch. Die Erklärung beim Darüberfahren bleibt übersetzt.
 - Einziges `unsafe`: `crates/compressed-jpg-gui/src/open_files.rs`, Modul `macos` (Apple-Event „Dokumente öffnen“ für Dateien auf dem Programm-Icon; aus Compressed PDF). Lints der GUI-Crate daher `unsafe_code = "deny"` statt `forbid`.
 
 ## Befehle (zusätzlich zu den Pflicht-Befehlen aus FRAMEWORK.md §3)

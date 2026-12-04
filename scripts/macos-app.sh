@@ -69,6 +69,7 @@ cat > "$app/Contents/Info.plist" <<PLIST
         <string>public.jpeg</string>
         <string>public.png</string>
         <string>public.tiff</string>
+        <string>com.adobe.pdf</string>
         <string>org.webmproject.webp</string>
         <string>com.compuserve.gif</string>
         <string>com.microsoft.bmp</string>

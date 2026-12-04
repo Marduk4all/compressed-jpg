@@ -5,7 +5,7 @@ members = ["crates/*", "tools/*"]
 default-members = ["crates/*"]
 
 [workspace.package]
-version = "0.3.3"
+version = "0.4.0"
 edition = "2024"
 license = "MIT OR Apache-2.0"
 authors = ["The Compressed JPG authors"]
@@ -37,6 +37,8 @@ tiff = "0.11"
 image-webp = "0.2"
 gif = "0.14"
 jpeg-encoder = "0.7"
+# PDF-Seiten als Bilder rendern (reines Rust, freigegeben 2026-12-04)
+hayro = "0.9"
 # Wahrnehmungsmaß (BSD-2-Clause)
 ssimulacra2 = "0.5"
 egui_kittest = { version = "0.37", features = ["eframe", "wgpu", "snapshot"] }

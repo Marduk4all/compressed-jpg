@@ -75,7 +75,25 @@ pub struct FileReport {
     pub psnr_y: Option<f64>,
     /// Geschätzte Qualität der JPEG-Eingabe.
     pub source_quality: Option<u8>,
+    /// Nur bei PDF-Eingaben: Seitenzahl und Auflösungen. `output` ist dann der
+    /// Ordner, `output_bytes` die Summe aller Seiten, `width`/`height` die
+    /// erste Seite und `color`/`psnr_y` der jeweils schlechteste Wert.
+    pub pdf: Option<PdfPages>,
+    /// Die Eingabe war schon verlustbehaftet mit diesem Programm komprimiert:
+    /// Verluste addieren sich, ΔE/PSNR vergleichen nur mit dieser Eingabe.
+    pub recompressed: bool,
     pub warnings: Vec<String>,
+}
+
+/// Hinweis bei [`FileReport::recompressed`].
+const RECOMPRESSED: &str = "already compressed with Compressed JPG – losses add up; the quality values compare with this file only, not with the original";
+
+/// Angaben zu den Seiten einer PDF.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct PdfPages {
+    pub count: usize,
+    pub dpi_min: f64,
+    pub dpi_max: f64,
 }
 
 /// Abtastungen, die für ein Bild probiert werden.
@@ -103,6 +121,8 @@ fn samplings(
 /// Ereignisse von [`Engine::compress_many`] (Index in der Auftragsliste).
 pub enum BatchEvent {
     Started(usize),
+    /// PDF: so viele von so vielen Seiten sind fertig.
+    Page(usize, usize, usize),
     Finished(usize, Result<Box<FileReport>, Error>),
 }
 
@@ -132,12 +152,31 @@ impl Engine {
     }
 
     /// Eine Datei komprimieren: Ergebnis nach `output` (wird nie überschrieben).
+    /// Bei einer PDF ist `output` der Ordner für die Seitenbilder.
     pub fn compress_file(
         &self,
         input: &Path,
         output: &Path,
         cancel: &CancelToken,
     ) -> Result<FileReport, Error> {
+        self.compress_file_with_progress(input, output, cancel, &|_, _| {})
+    }
+
+    /// Wie [`Engine::compress_file`]; `on_page(fertig, gesamt)` meldet bei PDFs
+    /// den Fortschritt.
+    pub fn compress_file_with_progress(
+        &self,
+        input: &Path,
+        output: &Path,
+        cancel: &CancelToken,
+        on_page: &(dyn Fn(usize, usize) + Sync),
+    ) -> Result<FileReport, Error> {
+        if compressed_jpg_io::is_pdf(input) {
+            return match &self.pool {
+                Some(p) => p.install(|| self.run_pdf(input, output, cancel, on_page)),
+                None => self.run_pdf(input, output, cancel, on_page),
+            };
+        }
         let (mut report, bytes) = self.compress_to_bytes(input, cancel)?;
         if let Some(bytes) = bytes {
             if cancel.is_cancelled() {
@@ -175,7 +214,11 @@ impl Engine {
                             break;
                         };
                         on_event(BatchEvent::Started(i));
-                        let r = self.compress_file(input, output, cancel).map(Box::new);
+                        let r = self
+                            .compress_file_with_progress(input, output, cancel, &|done, count| {
+                                on_event(BatchEvent::Page(i, done, count))
+                            })
+                            .map(Box::new);
                         on_event(BatchEvent::Finished(i, r));
                     }
                 });
@@ -241,6 +284,8 @@ impl Engine {
             color: None,
             psnr_y: None,
             source_quality,
+            pdf: None,
+            recompressed: false,
             warnings: loaded.warnings,
         };
         if cfg.quality_report {
@@ -288,6 +333,122 @@ impl Engine {
         if cfg.lossless && loaded.jpeg.is_some() {
             return self.run_lossless(input, loaded, cancel);
         }
+        let input_bytes = loaded.input_bytes;
+        let (report, bytes) = self.optimize(input, loaded, raw_coefs, cancel)?;
+        let limit = input_bytes as f64 * (1.0 - cfg.min_saving_percent / 100.0);
+        if bytes.len() as f64 > limit {
+            return Ok((report, None));
+        }
+        Ok((report, Some(bytes)))
+    }
+
+    /// PDF: jede Seite rendern, wie eine PNG-Eingabe optimieren und in den
+    /// Ordner `output` schreiben. Jede Seite wird geschrieben – eine
+    /// Mindestersparnis gibt es hier nicht.
+    fn run_pdf(
+        &self,
+        input: &Path,
+        output: &Path,
+        cancel: &CancelToken,
+        on_page: &(dyn Fn(usize, usize) + Sync),
+    ) -> Result<FileReport, Error> {
+        if cancel.is_cancelled() {
+            return Err(Error::Cancelled);
+        }
+        let data = std::fs::read(input)?;
+        let stem = input.file_stem().unwrap_or_default().to_os_string();
+        let mut report = FileReport {
+            input: input.to_path_buf(),
+            input_bytes: data.len() as u64,
+            outcome: Outcome::AlreadyOptimal,
+            width: 0,
+            height: 0,
+            quality: None,
+            chroma_quality: None,
+            sampling: None,
+            verdict: None,
+            color: None,
+            psnr_y: None,
+            source_quality: None,
+            pdf: None,
+            recompressed: false,
+            warnings: Vec::new(),
+        };
+        let folder = compressed_jpg_io::PageFolder::create(output)?;
+        let mut total = 0u64;
+        let mut pages = PdfPages {
+            count: 0,
+            dpi_min: f64::MAX,
+            dpi_max: 0.0,
+        };
+        // gleiche Hinweise mehrerer Seiten zusammenfassen
+        let mut notes: Vec<(String, Vec<usize>)> = Vec::new();
+        on_page(0, 0);
+        compressed_jpg_io::pdf::for_each_page(data, |page| {
+            if cancel.is_cancelled() {
+                return Err(Error::Cancelled);
+            }
+            let (number, count) = (page.number, page.count);
+            if number == 1 {
+                on_page(0, count);
+            }
+            let (r, bytes) = self.optimize(input, page.loaded, None, cancel)?;
+            let digits = count.to_string().len().max(2);
+            let mut name = stem.clone();
+            name.push(format!("_{number:0digits$}.jpg"));
+            folder.add(&name, &bytes)?;
+            total += bytes.len() as u64;
+            if number == 1 {
+                (report.width, report.height) = (r.width, r.height);
+            }
+            if let Some(c) = r.color
+                && report.color.is_none_or(|w| c.p99 > w.p99)
+            {
+                report.color = Some(c);
+            }
+            if let Some(db) = r.psnr_y {
+                report.psnr_y = Some(report.psnr_y.map_or(db, |w: f64| w.min(db)));
+            }
+            for w in r.warnings {
+                match notes.iter_mut().find(|n| n.0 == w) {
+                    Some(n) => n.1.push(number),
+                    None => notes.push((w, vec![number])),
+                }
+            }
+            pages.count = count;
+            pages.dpi_min = pages.dpi_min.min(page.dpi);
+            pages.dpi_max = pages.dpi_max.max(page.dpi);
+            on_page(number, count);
+            Ok(())
+        })?;
+        if cancel.is_cancelled() {
+            return Err(Error::Cancelled);
+        }
+        folder.commit()?;
+        report.warnings = notes
+            .into_iter()
+            .map(|(text, pages)| format!("page {}: {text}", page_list(&pages)))
+            .collect();
+        report.pdf = Some(pages);
+        report.outcome = Outcome::Written {
+            output: output.to_path_buf(),
+            output_bytes: total,
+        };
+        Ok(report)
+    }
+
+    /// Qualitätssuche für ein geladenes Bild; Ergebnis mit Metadaten.
+    fn optimize(
+        &self,
+        input: &Path,
+        loaded: compressed_jpg_io::Loaded,
+        raw_coefs: Option<compressed_jpg_codec::coeff::CoefImage>,
+        cancel: &CancelToken,
+    ) -> Result<(FileReport, Vec<u8>), Error> {
+        let cfg = &self.config;
+        let recompressed = compressed_jpg_io::is_marked(&loaded.meta);
+        let mut meta = loaded.meta.clone();
+        compressed_jpg_io::mark(&mut meta);
         let mut img = loaded.image;
         if img.channels == 3 && loaded.jpeg.is_none() && img.is_gray() {
             img = img.to_gray();
@@ -309,8 +470,13 @@ impl Engine {
             color: None,
             psnr_y: None,
             source_quality,
+            pdf: None,
+            recompressed,
             warnings: loaded.warnings,
         };
+        if recompressed {
+            report.warnings.push(RECOMPRESSED.into());
+        }
 
         // JPEG-Eingabe: Koeffizienten für die Neuquantisierung (M4c). Nicht bei
         // Adobe-JPEGs (APP14: RGB/CMYK-Kennung, auf diesem Weg verworfen).
@@ -361,7 +527,7 @@ impl Engine {
         .ok()
         .filter(|r| r.len() < best.bytes.len());
         let encoded = encoded.as_deref().unwrap_or(&best.bytes);
-        let bytes = compressed_jpg_io::with_metadata(encoded, &loaded.meta, cfg.strip_metadata)?;
+        let bytes = compressed_jpg_io::with_metadata(encoded, &meta, cfg.strip_metadata)?;
         report.quality = Some(scale_to_quality(best.scale_milli));
         report.chroma_quality = Some(scale_to_quality(best.chroma_scale_milli));
         report.sampling = Some(if img.channels == 1 {
@@ -372,13 +538,30 @@ impl Engine {
         report.verdict = Some(best.verdict);
         report.color = best.color;
         report.psnr_y = best.psnr_y;
-
-        let limit = loaded.input_bytes as f64 * (1.0 - cfg.min_saving_percent / 100.0);
-        if bytes.len() as f64 > limit {
-            return Ok((report, None));
-        }
-        Ok((report, Some(bytes)))
+        Ok((report, bytes))
     }
+}
+
+/// Aufsteigende Seitennummern kurz: `1–3, 7`.
+fn page_list(pages: &[usize]) -> String {
+    let mut parts: Vec<(usize, usize)> = Vec::new();
+    for &n in pages {
+        match parts.last_mut() {
+            Some(p) if p.1 + 1 == n => p.1 = n,
+            _ => parts.push((n, n)),
+        }
+    }
+    parts
+        .iter()
+        .map(|&(a, b)| {
+            if a == b {
+                a.to_string()
+            } else {
+                format!("{a}–{b}")
+            }
+        })
+        .collect::<Vec<_>>()
+        .join(", ")
 }
 
 /// Koeffizienten verlustfrei neu kodieren: progressiv (wenn gewünscht) oder
@@ -402,6 +585,11 @@ fn repack(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn page_numbers_are_grouped() {
+        assert_eq!(page_list(&[1, 2, 3, 7, 9, 10]), "1–3, 7, 9–10");
+    }
 
     #[test]
     fn all_builtin_profiles_parse() {
@@ -514,6 +702,88 @@ mod tests {
         )
         .unwrap();
         out
+    }
+
+    /// Ein eigenes Ergebnis erneut komprimieren: erlaubt, aber mit Warnung.
+    #[test]
+    fn own_result_is_flagged_when_compressed_again() {
+        let dir = std::env::temp_dir().join(format!("cjpg-again-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let (w, h) = (320usize, 256usize);
+        let px: Vec<u8> = (0..w * h * 3).map(|i| ((i * 7) % 251) as u8).collect();
+        let img = compressed_jpg_core::Image8::new(w, h, 3, px).unwrap();
+        let input = dir.join("kamera.jpg");
+        std::fs::write(&input, camera_jpeg(&img)).unwrap();
+        let mut cfg = profile("standard").unwrap();
+        cfg.min_saving_percent = 0.0;
+        cfg.strip_metadata = true;
+        let engine = Engine::new(cfg).unwrap();
+        let cancel = CancelToken::new();
+        let (first, bytes) = engine.compress_to_bytes(&input, &cancel).unwrap();
+        assert!(!first.recompressed);
+        let result = dir.join("ergebnis.jpg");
+        std::fs::write(&result, bytes.expect("written")).unwrap();
+        let (second, _) = engine.compress_to_bytes(&result, &cancel).unwrap();
+        assert!(second.recompressed);
+        assert!(second.warnings.iter().any(|w| w == RECOMPRESSED));
+        std::fs::remove_dir_all(&dir).unwrap();
+    }
+
+    /// Ende-zu-Ende: PDF rein, Ordner mit einem JPEG je Seite raus.
+    #[test]
+    fn pdf_becomes_folder_with_one_jpeg_per_page() {
+        use compressed_jpg_io::pdf::testing::{TestPage, pdf};
+        let dir = std::env::temp_dir().join(format!("cjpg-pdf-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let page = TestPage {
+            width: 144,
+            height: 72,
+            content: "BT /F 24 Tf 10 30 Td (Seite) Tj ET".into(),
+            image: None,
+        };
+        let page2 = TestPage {
+            content: "0.8 0.1 0.1 rg 10 10 60 40 re f".into(),
+            ..page.clone()
+        };
+        let input = dir.join("Bericht.pdf");
+        std::fs::write(&input, pdf(&[page, page2])).unwrap();
+        let out = compressed_jpg_io::compressed_path(&input);
+        assert_eq!(out, dir.join("Compressed JPG").join("Bericht"));
+        let engine = Engine::new(profile("standard").unwrap()).unwrap();
+        let seen = std::sync::Mutex::new(Vec::new());
+        let r = engine
+            .compress_file_with_progress(&input, &out, &CancelToken::new(), &|d, c| {
+                seen.lock().unwrap().push((d, c))
+            })
+            .unwrap();
+        assert_eq!(r.pdf.map(|p| p.count), Some(2));
+        assert_eq!(seen.into_inner().unwrap().last(), Some(&(2, 2)));
+        for name in ["Bericht_01.jpg", "Bericht_02.jpg"] {
+            let back = compressed_jpg_io::load(&out.join(name)).unwrap().image;
+            assert_eq!((back.width, back.height), (600, 300));
+        }
+        // vorhandener Ordner wird nie überschrieben
+        assert!(
+            engine
+                .compress_file(&input, &out, &CancelToken::new())
+                .is_err()
+        );
+        // Abbruch hinterlässt nichts
+        let cancel = CancelToken::new();
+        let second = compressed_jpg_io::compressed_path(&input);
+        let stopped = engine.compress_file_with_progress(&input, &second, &cancel, &|d, _| {
+            if d == 1 {
+                cancel.cancel();
+            }
+        });
+        assert!(matches!(stopped, Err(Error::Cancelled)));
+        assert_eq!(
+            std::fs::read_dir(dir.join("Compressed JPG"))
+                .unwrap()
+                .count(),
+            1
+        );
+        std::fs::remove_dir_all(&dir).unwrap();
     }
 
     /// Ende-zu-Ende: PNG rein, JPEG gleicher Größe raus, Original unverändert.

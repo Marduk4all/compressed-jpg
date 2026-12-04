@@ -38,8 +38,8 @@ Tip: type `xattr -dr com.apple.quarantine ` (with a space at the end) and drag t
 
 ## Desktop app
 
-1. **Add photos:** drag photos or whole folders (searched including subfolders) onto the large drop zone, onto the app icon (Finder, Dock), or click **Load images …**. Compression starts immediately.
-2. **Result:** each photo becomes `<name>_c.jpg` in a subfolder `Compressed JPG` next to the original. If that name exists, `_c-2.jpg` and so on is used; nothing is ever overwritten, and originals stay untouched. Folders named `Compressed JPG` are skipped when reading, so results are never compressed twice.
+1. **Add photos:** drag photos or whole folders (searched including subfolders) onto the large drop zone, onto the app icon (Finder, Dock), or click **Load files …**. Compression starts immediately.
+2. **Result:** each photo becomes `<name>_c.jpg` in a subfolder `Compressed JPG` next to the original. If that name exists, `_c-2.jpg` and so on is used; nothing is ever overwritten, and originals stay untouched. When a folder is searched, folders named `Compressed JPG` are skipped, so results are not compressed twice by accident. A result you drop directly (for example a page from a PDF) is processed again, with a warning: every further pass loses quality, the losses add up, and ΔE/PSNR compare only with the file you dropped, not with the original. Results are recognised by a short comment inside the JPEG (kept even when metadata is removed). For smaller files, rather compress the original with `small`.
 3. **Status:** the list shows each photo with size before → after and the saving. With the quality check on, it also shows the color difference (ΔE) and PSNR with a traffic light. The bar at the bottom shows how many photos are done and how much space was saved so far.
 4. **Cancel** stops right away; photos in progress are marked as cancelled and no half-written files are left behind. **Resume cancelled** picks up the rest. **Clear list** empties the list.
 5. **Language:** EN / DE at the top right.
@@ -114,8 +114,17 @@ Exit code: 0 = all files fine, 1 = at least one file failed, 2 = usage error.
 | WebP | lossy and lossless; of animations the first frame |
 | GIF | of animations the first frame |
 | BMP | uncompressed 24/32 bit or 8 bit with palette |
+| PDF | every page becomes a JPEG, see [PDF to JPG](#pdf-to-jpg) |
 
 Everything comes out as a standard JPEG. Grayscale images become grayscale JPEGs.
+
+## PDF to JPG
+
+Drop a PDF like a photo (or pass it on the command line). `report.pdf` becomes the folder `Compressed JPG/report/` with `report_01.jpg`, `report_02.jpg` … – one per page. An existing folder is never overwritten (`report-2` …).
+
+- **Resolution:** the same as in the original. A scanned page gets exactly the pixel size of its scan. Pages without large images (text, drawings) have no resolution of their own and are rendered at 300 dpi; pages with large images **and** visible text at least at 300 dpi. Very large pages are limited to 100 megapixels, with a note.
+- **Quality:** each page goes through the same search as a photo, with the chosen profile. Every page is written; the minimum saving does not apply. The JPEGs are often much larger than the PDF – that is normal. On pure text pages the target is sometimes not reached; they are then written at the highest quality, with a note.
+- **Limits:** PDFs that need a password cannot be read. Some rare PDF effects (certain transparency features) may look different – check important pages. The JPEGs are sRGB.
 
 ## Tips
 

@@ -1,4 +1,4 @@
-//! Hauptfenster: großes Drop-Feld (bzw. „Bilder laden …“), Profilwahl,
+//! Hauptfenster: großes Drop-Feld (bzw. „Dateien laden …“), Profilwahl,
 //! Ergebnisliste mit Qualitätskontrolle (Ampel für ΔE und PSNR), untere
 //! Leiste mit Hauptknopf bzw. Abbrechen. Die Kompression läuft in einem
 //! Arbeits-Thread; das Fenster bleibt bedienbar.
@@ -9,7 +9,9 @@ use std::sync::mpsc::{Receiver, Sender, channel};
 
 use compressed_jpg_core::{CancelToken, Config, Subsampling};
 use compressed_jpg_engine::rating::{self, Rating};
-use compressed_jpg_engine::{BatchEvent, DEFAULT_PROFILE, Engine, FileReport, Outcome, PROFILES};
+use compressed_jpg_engine::{
+    BatchEvent, DEFAULT_PROFILE, Engine, FileReport, Outcome, PROFILES, PdfPages,
+};
 use compressed_jpg_io::{EXTENSIONS, compressed_paths, expand_inputs};
 use eframe::egui::{self, RichText, Stroke};
 
@@ -30,6 +32,8 @@ pub const WEBSITE: &str = "https://marduk4all.github.io/compressed-jpg/";
 pub enum Status {
     Waiting,
     Running,
+    /// PDF in Arbeit: fertige Seiten, Seitenzahl.
+    Pages(usize, usize),
     /// Fertig (geschrieben oder „bereits optimal“), mit Bericht.
     Done(Box<FileReport>),
     Failed(String),
@@ -39,6 +43,7 @@ pub enum Status {
 /// Nachrichten des Arbeits-Threads.
 enum Msg {
     Started(usize),
+    Page(usize, usize, usize),
     Finished(usize, Result<Box<FileReport>, String>),
     BatchDone,
 }
@@ -65,6 +70,8 @@ pub struct App {
     persist: bool,
     last_saved: Option<settings::Saved>,
     pub compare: Compare,
+    /// Platz der Ergebnisliste neben der Spalte „Datei“ (aus dem letzten Bild).
+    table_rest: f32,
 }
 
 fn default_config() -> Config {
@@ -104,6 +111,7 @@ impl App {
             persist: false,
             last_saved: None,
             compare: Compare::default(),
+            table_rest: 420.0,
         }
     }
 
@@ -116,8 +124,8 @@ impl App {
         self.notice = files.is_empty().then(|| {
             self.lang
                 .t(
-                    "Keine unterstützten Bilder (JPEG, PNG, TIFF, WebP, GIF, BMP).",
-                    "No supported images (JPEG, PNG, TIFF, WebP, GIF, BMP).",
+                    "Keine unterstützten Dateien (JPEG, PNG, TIFF, WebP, GIF, BMP, PDF).",
+                    "No supported files (JPEG, PNG, TIFF, WebP, GIF, BMP, PDF).",
                 )
                 .to_string()
         });
@@ -166,6 +174,11 @@ impl App {
         while let Ok(m) = rx.try_recv() {
             match m {
                 Msg::Started(i) => self.entries[i].status = Status::Running,
+                Msg::Page(i, done, count) => {
+                    if count > 0 {
+                        self.entries[i].status = Status::Pages(done, count);
+                    }
+                }
                 Msg::Finished(i, r) => {
                     self.entries[i].status = match r {
                         Ok(rep) => Status::Done(rep),
@@ -180,7 +193,7 @@ impl App {
             self.rx = None;
             let cancelled = self.cancel.is_cancelled();
             for e in &mut self.entries {
-                if matches!(e.status, Status::Running)
+                if matches!(e.status, Status::Running | Status::Pages(..))
                     || (cancelled && matches!(e.status, Status::Waiting))
                 {
                     e.status = Status::Cancelled;
@@ -196,8 +209,8 @@ impl App {
     fn pick_files(&mut self, ctx: &egui::Context) {
         let l = self.lang;
         if let Some(files) = rfd::FileDialog::new()
-            .set_title(l.t("Bilder laden", "Load images"))
-            .add_filter(l.t("Bilder", "Images"), &EXTENSIONS)
+            .set_title(l.t("Bilder oder PDFs laden", "Load images or PDFs"))
+            .add_filter(l.t("Bilder und PDFs", "Images and PDFs"), &EXTENSIONS)
             .pick_files()
         {
             self.add_and_start(ctx, files);
@@ -242,7 +255,10 @@ impl App {
                         RichText::new(if hovering {
                             l.t("Jetzt loslassen", "Release to add")
                         } else {
-                            l.t("Bilder hierher ziehen", "Drop images here")
+                            l.t(
+                                "Bilder oder PDFs hierher ziehen",
+                                "Drop images or PDFs here",
+                            )
                         })
                         .size(20.0)
                         .strong()
@@ -251,15 +267,15 @@ impl App {
                     ui.add_space(2.0);
                     ui.label(
                         RichText::new(l.t(
-                            "JPEG, PNG, TIFF, WebP, GIF, BMP · auch ganze Ordner",
-                            "JPEG, PNG, TIFF, WebP, GIF, BMP · whole folders too",
+                            "JPEG, PNG, TIFF, WebP, GIF, BMP, PDF · auch ganze Ordner",
+                            "JPEG, PNG, TIFF, WebP, GIF, BMP, PDF · whole folders too",
                         ))
                         .weak(),
                     );
                     ui.add_space(10.0);
                     pick |= ui
                         .add(theme::primary_button(
-                            l.t("Bilder laden …", "Load images …"),
+                            l.t("Dateien laden …", "Load files …"),
                             true,
                         ))
                         .clicked();
@@ -276,8 +292,8 @@ impl App {
         ui.add_space(4.0);
         ui.label(
             RichText::new(l.t(
-                "Startet sofort. Ergebnis: Unterordner „Compressed JPG“ neben dem Original, Datei <Name>_c.jpg – gleiche Pixelmaße, das Original bleibt unverändert.",
-                "Starts right away. Result: subfolder “Compressed JPG” next to the original, file <name>_c.jpg – same pixel size, the original stays untouched.",
+                "Startet sofort. Ergebnis: Unterordner „Compressed JPG“ neben dem Original, Datei <Name>_c.jpg – gleiche Pixelmaße, das Original bleibt unverändert. PDFs: je ein Ordner <Name> mit einem JPG pro Seite in der Auflösung des Originals.",
+                "Starts right away. Result: subfolder “Compressed JPG” next to the original, file <name>_c.jpg – same pixel size, the original stays untouched. PDFs: one folder <name> each with one JPG per page at the original resolution.",
             ))
             .small()
             .weak(),
@@ -481,160 +497,259 @@ impl App {
              invisible changes in image noise, so noisy photos score lower. \
              Green ≥ 36 dB, yellow ≥ 32 dB, red below.",
         );
+        let again_tip = l.t(
+            "Diese Datei wurde schon mit Compressed JPG komprimiert. Jeder weitere \
+             Durchlauf verliert Qualität, und die Verluste addieren sich. ΔE und \
+             PSNR vergleichen nur mit dieser Datei, nicht mit dem Original.",
+            "This file has already been compressed with Compressed JPG. Every further \
+             pass loses quality, and the losses add up. ΔE and PSNR compare with \
+             this file only, not with the original.",
+        );
         let mut open_compare: Option<(PathBuf, PathBuf)> = None;
-        egui::Grid::new("files")
-            .striped(true)
-            .num_columns(5)
-            .spacing([16.0, 6.0])
+        // Spalte „Datei“: so breit wie der längste Name, höchstens so breit, wie
+        // das Fenster neben den übrigen Spalten Platz lässt (sonst Umbruch).
+        let longest = self
+            .entries
+            .iter()
+            .filter_map(|e| e.input.file_name())
+            .map(|n| text_width(ui, &n.to_string_lossy()))
+            .fold(MIN_NAME_WIDTH, f32::max);
+        let name_width = longest.min((ui.available_width() - self.table_rest).max(MIN_NAME_WIDTH));
+        // Reicht selbst die schmalste Spalte nicht, lässt sich die Liste seitlich
+        // schieben, statt das Fenster zu sprengen.
+        let mut second_column = 0.0;
+        let table = egui::ScrollArea::horizontal()
+            .id_salt("result_table")
             .show(ui, |ui| {
-                ui.label(RichText::new(l.t("Datei", "File")).strong());
-                ui.label(RichText::new(l.t("Größe", "Size")).strong());
-                ui.label(RichText::new("ΔE").strong())
-                    .on_hover_text(color_tip);
-                ui.label(RichText::new("PSNR").strong())
-                    .on_hover_text(psnr_tip);
-                ui.label("");
-                ui.end_row();
-                for e in &self.entries {
-                    let name = e
-                        .input
-                        .file_name()
-                        .map(|n| n.to_string_lossy().into_owned())
-                        .unwrap_or_default();
-                    ui.label(name).on_hover_text(e.input.display().to_string());
-                    match &e.status {
-                        Status::Waiting => {
-                            ui.weak(l.t("wartet", "waiting"));
-                            ui.label("");
-                            ui.label("");
-                        }
-                        Status::Running => {
-                            ui.horizontal(|ui| {
-                                ui.spinner();
-                                ui.label(l.t("läuft …", "running …"));
-                            });
-                            ui.label("");
-                            ui.label("");
-                        }
-                        Status::Done(r) => {
-                            let written = match &r.outcome {
-                                Outcome::Written { output_bytes, .. } => Some(*output_bytes),
-                                Outcome::AlreadyOptimal => None,
-                            };
-                            let detail = match (r.quality, r.sampling, r.verdict) {
-                                (Some(q), Some(sm), Some(v)) => format!(
-                                    "{} {} ({} {}), {sm}\nSSIMULACRA2: {} {} / 5 % {}",
-                                    l.t("Qualität", "Quality"),
-                                    l.num(q, 1),
-                                    l.t("Farbe", "color"),
-                                    l.num(r.chroma_quality.unwrap_or(q), 1),
-                                    l.t("Mittel", "mean"),
-                                    l.num(v.mean, 1),
-                                    l.num(v.p5, 1)
-                                ),
-                                _ => String::new(),
-                            };
-                            match written {
-                                Some(out) => {
-                                    ui.horizontal(|ui| {
-                                        ui.label(format!(
-                                            "{} -> {}",
-                                            human(l, r.input_bytes),
-                                            human(l, out)
-                                        ));
-                                        let saved = 100.0
-                                            * (1.0 - out as f64 / r.input_bytes.max(1) as f64);
-                                        ui.label(
-                                            // Neutral statt Akzentrot: Rot ist in der
-                                            // Liste der Warnstufe vorbehalten.
-                                            RichText::new(format!("−{} %", l.num(saved, 0)))
-                                                .strong()
-                                                .color(ui.visuals().strong_text_color()),
-                                        );
-                                    })
-                                    .response
-                                    .on_hover_text(&detail);
-                                    match r.color {
-                                        Some(c) => light(
-                                            ui,
-                                            rating::rate_color(c.p99),
-                                            &l.num(c.p99, 2),
-                                            &format!(
-                                                "{color_tip}\n\n{} {} · max {}",
-                                                l.t("Mittel", "mean"),
-                                                l.num(c.mean, 2),
-                                                l.num(c.max, 2)
-                                            ),
-                                        ),
-                                        None => {
-                                            ui.weak("–");
-                                        }
-                                    }
-                                    match r.psnr_y {
-                                        Some(db) => light(
-                                            ui,
-                                            rating::rate_psnr(db),
-                                            &format!("{} dB", l.num(db, 1)),
-                                            psnr_tip,
-                                        ),
-                                        None => {
-                                            ui.weak("–");
-                                        }
-                                    }
-                                }
-                                None => {
-                                    ui.colored_label(
-                                        theme::OK,
-                                        l.t(
-                                            "bereits optimal – nichts geschrieben",
-                                            "already optimal – nothing written",
-                                        ),
+                egui::Grid::new("files")
+                    .striped(true)
+                    .num_columns(5)
+                    .spacing([TABLE_SPACING, 6.0])
+                    .show(ui, |ui| {
+                        // Die übrigen Spalten brechen nie um: ihre Breite hängt so nicht
+                        // von der Spalte „Datei“ ab (sonst springen die Breiten hin und her).
+                        ui.style_mut().wrap_mode = Some(egui::TextWrapMode::Extend);
+                        ui.label(RichText::new(l.t("Datei", "File")).strong());
+                        second_column = ui
+                            .label(RichText::new(l.t("Größe", "Size")).strong())
+                            .rect
+                            .left();
+                        ui.label(RichText::new("ΔE").strong())
+                            .on_hover_text(color_tip);
+                        ui.label(RichText::new("PSNR").strong())
+                            .on_hover_text(psnr_tip);
+                        ui.label("");
+                        ui.end_row();
+                        for e in &self.entries {
+                            let name = e
+                                .input
+                                .file_name()
+                                .map(|n| n.to_string_lossy().into_owned())
+                                .unwrap_or_default();
+                            let again = matches!(&e.status, Status::Done(r) if r.recompressed);
+                            ui.vertical(|ui| {
+                                ui.set_width(name_width);
+                                ui.add(egui::Label::new(name).wrap())
+                                    .on_hover_text(e.input.display().to_string());
+                                if again {
+                                    ui.add(
+                                        egui::Label::new(
+                                            RichText::new(l.t(
+                                                "Achtung: schon komprimiert",
+                                                "Warning: already compressed",
+                                            ))
+                                            .small()
+                                            .strong()
+                                            .color(WARN_TEXT),
+                                        )
+                                        .wrap(),
                                     )
-                                    .on_hover_text(&detail);
-                                    ui.weak("–");
-                                    ui.weak("–");
+                                    .on_hover_text(again_tip);
+                                }
+                            });
+                            match &e.status {
+                                Status::Waiting => {
+                                    ui.weak(l.t("wartet", "waiting"));
+                                    ui.label("");
+                                    ui.label("");
+                                }
+                                Status::Pages(done, count) => {
+                                    ui.horizontal(|ui| {
+                                        ui.spinner();
+                                        ui.label(format!(
+                                            "{} {done} / {count}",
+                                            l.t("Seiten:", "Pages:")
+                                        ));
+                                    });
+                                    ui.label("");
+                                    ui.label("");
+                                }
+                                Status::Running => {
+                                    ui.horizontal(|ui| {
+                                        ui.spinner();
+                                        ui.label(l.t("läuft …", "running …"));
+                                    });
+                                    ui.label("");
+                                    ui.label("");
+                                }
+                                Status::Done(r) => {
+                                    let written = match &r.outcome {
+                                        Outcome::Written { output_bytes, .. } => {
+                                            Some(*output_bytes)
+                                        }
+                                        Outcome::AlreadyOptimal => None,
+                                    };
+                                    let detail = match (r.quality, r.sampling, r.verdict) {
+                                        (Some(q), Some(sm), Some(v)) => format!(
+                                            "{} {} ({} {}), {sm}\nSSIMULACRA2: {} {} / 5 % {}",
+                                            l.t("Qualität", "Quality"),
+                                            l.num(q, 1),
+                                            l.t("Farbe", "color"),
+                                            l.num(r.chroma_quality.unwrap_or(q), 1),
+                                            l.t("Mittel", "mean"),
+                                            l.num(v.mean, 1),
+                                            l.num(v.p5, 1)
+                                        ),
+                                        _ => String::new(),
+                                    };
+                                    match written {
+                                        Some(out) => {
+                                            ui.horizontal(|ui| {
+                                                if let Some(p) = r.pdf {
+                                                    let label =
+                                                        ui.label(pdf_summary(l, p.count, out));
+                                                    if let Outcome::Written { output, .. } =
+                                                        &r.outcome
+                                                    {
+                                                        label.on_hover_text(pdf_detail(
+                                                            l, p, output,
+                                                        ));
+                                                    }
+                                                    return;
+                                                }
+                                                ui.label(format!(
+                                                    "{} -> {}",
+                                                    human(l, r.input_bytes),
+                                                    human(l, out)
+                                                ));
+                                                let saved = 100.0
+                                                    * (1.0
+                                                        - out as f64 / r.input_bytes.max(1) as f64);
+                                                ui.label(
+                                                    // Neutral statt Akzentrot: Rot ist in der
+                                                    // Liste der Warnstufe vorbehalten.
+                                                    RichText::new(format!(
+                                                        "−{} %",
+                                                        l.num(saved, 0)
+                                                    ))
+                                                    .strong()
+                                                    .color(ui.visuals().strong_text_color()),
+                                                );
+                                            })
+                                            .response
+                                            .on_hover_text(&detail);
+                                            match r.color {
+                                                Some(c) => light(
+                                                    ui,
+                                                    rating::rate_color(c.p99),
+                                                    &l.num(c.p99, 2),
+                                                    &format!(
+                                                        "{color_tip}\n\n{} {} · max {}",
+                                                        l.t("Mittel", "mean"),
+                                                        l.num(c.mean, 2),
+                                                        l.num(c.max, 2)
+                                                    ),
+                                                ),
+                                                None => {
+                                                    ui.weak("–");
+                                                }
+                                            }
+                                            match r.psnr_y {
+                                                Some(db) => light(
+                                                    ui,
+                                                    rating::rate_psnr(db),
+                                                    &format!("{} dB", l.num(db, 1)),
+                                                    psnr_tip,
+                                                ),
+                                                None => {
+                                                    ui.weak("–");
+                                                }
+                                            }
+                                        }
+                                        None => {
+                                            ui.colored_label(
+                                                theme::OK,
+                                                l.t(
+                                                    "bereits optimal – nichts geschrieben",
+                                                    "already optimal – nothing written",
+                                                ),
+                                            )
+                                            .on_hover_text(&detail);
+                                            ui.weak("–");
+                                            ui.weak("–");
+                                        }
+                                    }
+                                }
+                                Status::Failed(m) => {
+                                    ui.vertical(|ui| {
+                                        ui.set_width(ERROR_WIDTH);
+                                        ui.add(
+                                            egui::Label::new(
+                                                RichText::new(format!(
+                                                    "{} {m}",
+                                                    l.t("Fehler:", "Error:")
+                                                ))
+                                                .color(theme::ERROR),
+                                            )
+                                            .wrap(),
+                                        );
+                                    });
+                                    ui.label("");
+                                    ui.label("");
+                                }
+                                Status::Cancelled => {
+                                    ui.weak(l.t("abgebrochen", "cancelled"));
+                                    ui.label("");
+                                    ui.label("");
                                 }
                             }
-                        }
-                        Status::Failed(m) => {
-                            ui.colored_label(
-                                theme::ERROR,
-                                format!("{} {m}", l.t("Fehler:", "Error:")),
-                            );
-                            ui.label("");
-                            ui.label("");
-                        }
-                        Status::Cancelled => {
-                            ui.weak(l.t("abgebrochen", "cancelled"));
-                            ui.label("");
-                            ui.label("");
-                        }
-                    }
-                    match &e.status {
-                        Status::Done(r) => match &r.outcome {
-                            Outcome::Written { output, .. } => {
-                                if ui
-                                    .button(l.t("Vergleichen", "Compare"))
-                                    .on_hover_text(l.t(
-                                        "Original und Ergebnis an derselben Stelle ansehen",
-                                        "View original and result at the same spot",
-                                    ))
-                                    .clicked()
-                                {
-                                    open_compare = Some((e.input.clone(), output.clone()));
+                            match &e.status {
+                                Status::Done(r) if r.pdf.is_some() => {
+                                    ui.label("");
+                                }
+                                Status::Done(r) => match &r.outcome {
+                                    Outcome::Written { output, .. } => {
+                                        if ui
+                                            .button(l.t("Vergleichen", "Compare"))
+                                            .on_hover_text(l.t(
+                                                "Original und Ergebnis an derselben Stelle ansehen",
+                                                "View original and result at the same spot",
+                                            ))
+                                            .clicked()
+                                        {
+                                            open_compare = Some((e.input.clone(), output.clone()));
+                                        }
+                                    }
+                                    Outcome::AlreadyOptimal => {
+                                        ui.label("");
+                                    }
+                                },
+                                _ => {
+                                    ui.label("");
                                 }
                             }
-                            Outcome::AlreadyOptimal => {
-                                ui.label("");
-                            }
-                        },
-                        _ => {
-                            ui.label("");
+                            ui.end_row();
                         }
-                    }
-                    ui.end_row();
-                }
-            });
+                    })
+                    .response
+                    .rect
+            })
+            .inner;
+        let rest = table.right() - second_column + TABLE_SPACING;
+        if (rest - self.table_rest).abs() > 0.5 {
+            self.table_rest = rest;
+            ui.ctx().request_repaint();
+        }
         if let Some((input, output)) = open_compare {
             let ctx = ui.ctx().clone();
             self.compare.open(&ctx, input, output);
@@ -669,7 +784,10 @@ impl App {
             for e in &self.entries {
                 if let Status::Done(r) = &e.status {
                     done += 1;
-                    if let Outcome::Written { output_bytes, .. } = r.outcome {
+                    // PDF → Seitenbilder ist keine Ersparnis und zählt nicht mit
+                    if r.pdf.is_none()
+                        && let Outcome::Written { output_bytes, .. } = r.outcome
+                    {
                         before += r.input_bytes;
                         after += output_bytes;
                     }
@@ -753,6 +871,53 @@ impl App {
             });
         });
     }
+}
+
+/// Ergebniszeile einer PDF.
+fn pdf_summary(l: Lang, count: usize, bytes: u64) -> String {
+    let pages = if count == 1 {
+        l.t("Seite", "page")
+    } else {
+        l.t("Seiten", "pages")
+    };
+    format!("{count} {pages} · {}", human(l, bytes))
+}
+
+/// Auflösung und Zielordner einer PDF.
+fn pdf_detail(l: Lang, p: PdfPages, folder: &std::path::Path) -> String {
+    let dpi = if p.dpi_max - p.dpi_min < 1.0 {
+        l.num(p.dpi_max, 0)
+    } else {
+        format!("{}–{}", l.num(p.dpi_min, 0), l.num(p.dpi_max, 0))
+    };
+    format!(
+        "{} {dpi} dpi\n{} {}\n{}",
+        l.t("Auflösung:", "Resolution:"),
+        l.t("Ordner:", "Folder:"),
+        folder.display(),
+        l.t(
+            "ΔE und PSNR zeigen die schlechteste Seite.",
+            "ΔE and PSNR show the worst page.",
+        )
+    )
+}
+
+/// Abstand der Spalten der Ergebnisliste.
+const TABLE_SPACING: f32 = 16.0;
+/// Umbruchbreite von Fehlermeldungen in der Ergebnisliste.
+const ERROR_WIDTH: f32 = 280.0;
+/// Schmalste Spalte „Datei“.
+const MIN_NAME_WIDTH: f32 = 120.0;
+
+/// Breite eines Texts in der normalen Schrift, einzeilig.
+fn text_width(ui: &egui::Ui, text: &str) -> f32 {
+    let font = egui::TextStyle::Body.resolve(ui.style());
+    ui.painter()
+        .layout_no_wrap(text.to_owned(), font, egui::Color32::PLACEHOLDER)
+        .size()
+        .x
+        .ceil()
+        + 1.0
 }
 
 fn human(l: Lang, b: u64) -> String {
@@ -853,6 +1018,7 @@ fn worker(
             engine.compress_many(&pairs, &cancel, &|ev| {
                 let m = match ev {
                     BatchEvent::Started(k) => Msg::Started(jobs[k].0),
+                    BatchEvent::Page(k, done, count) => Msg::Page(jobs[k].0, done, count),
                     BatchEvent::Finished(k, r) => {
                         Msg::Finished(jobs[k].0, r.map_err(|e| e.to_string()))
                     }
@@ -882,13 +1048,15 @@ fn dot(ui: &mut egui::Ui, r: Rating) {
         .circle_filled(rect.center(), 5.0, rating_color(r));
 }
 
+/// Dunkleres Bernstein für Warntext: Gelb wäre auf hellem Grund schlecht lesbar.
+const WARN_TEXT: egui::Color32 = egui::Color32::from_rgb(0x8F, 0x5A, 0x00);
+
 /// Messwert mit Ampelpunkt und Erklärung beim Darüberfahren.
 fn light(ui: &mut egui::Ui, r: Rating, value: &str, tip: &str) {
     ui.horizontal(|ui| {
         dot(ui, r);
-        // Gelber Text wäre auf hellem Grund schlecht lesbar: dunkleres Bernstein.
         let text = match r {
-            Rating::Borderline => egui::Color32::from_rgb(0x8F, 0x5A, 0x00),
+            Rating::Borderline => WARN_TEXT,
             _ => rating_color(r),
         };
         ui.label(RichText::new(value).color(text).strong());

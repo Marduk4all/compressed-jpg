@@ -118,6 +118,8 @@ fn demo_entries() -> Vec<Entry> {
                 over23: 0.0,
             }),
             psnr_y: Some(psnr),
+            pdf: None,
+            recompressed: false,
             source_quality: Some(97),
             warnings: Vec::new(),
         })

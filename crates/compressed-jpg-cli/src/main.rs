@@ -22,8 +22,9 @@ struct Cli {
 #[derive(Subcommand)]
 enum Cmd {
     /// Compress images to “Compressed JPG/<name>_c.jpg” in the folder of each original.
+    /// PDFs become a folder “Compressed JPG/<name>/” with one JPEG per page.
     Compress {
-        /// Image files or folders (searched recursively).
+        /// Image or PDF files, or folders (searched recursively).
         #[arg(required = true)]
         inputs: Vec<PathBuf>,
         /// Built-in profile.
@@ -32,7 +33,7 @@ enum Cmd {
         /// Own configuration (TOML, see `dump-config`); overrides --profile.
         #[arg(short, long)]
         config: Option<PathBuf>,
-        /// Output file (only with a single input).
+        /// Output file, or page folder for a PDF (only with a single input).
         #[arg(short, long)]
         output: Option<PathBuf>,
         /// Remove metadata except color profile and orientation.
@@ -61,6 +62,35 @@ fn main() -> ExitCode {
 
 /// Eine Zeile je Datei (bei mehreren gleichzeitig in Abschlussreihenfolge).
 fn print_report(input: &std::path::Path, r: &FileReport, secs: f64) {
+    if let (
+        Some(p),
+        Outcome::Written {
+            output,
+            output_bytes,
+        },
+    ) = (r.pdf, &r.outcome)
+    {
+        let dpi = if p.dpi_max - p.dpi_min < 1.0 {
+            format!("{:.0} dpi", p.dpi_max)
+        } else {
+            format!("{:.0}–{:.0} dpi", p.dpi_min, p.dpi_max)
+        };
+        let check = match (r.color, r.psnr_y) {
+            (Some(c), Some(db)) => format!(", worst page ΔE99 {:.2}, PSNR-Y {db:.1} dB", c.p99),
+            _ => String::new(),
+        };
+        println!(
+            "{} -> {}: {} page(s) at {dpi}, {}{check}, {secs:.1} s",
+            input.display(),
+            output.display(),
+            p.count,
+            human(*output_bytes),
+        );
+        for w in &r.warnings {
+            println!("  note: {w}");
+        }
+        return;
+    }
     let mut parts: Vec<String> = Vec::new();
     match (r.quality, r.sampling, r.verdict) {
         (Some(q), Some(sm), Some(v)) => parts.push(format!(
@@ -140,7 +170,7 @@ fn run(cli: Cli) -> anyhow::Result<ExitCode> {
             }
             let files = compressed_jpg_io::expand_inputs(inputs);
             if files.is_empty() {
-                anyhow::bail!("no supported images found");
+                anyhow::bail!("no supported images or PDFs found");
             }
             if output.is_some() && files.len() > 1 {
                 anyhow::bail!("--output needs exactly one input file");
@@ -161,6 +191,7 @@ fn run(cli: Cli) -> anyhow::Result<ExitCode> {
                         *t = Some(std::time::Instant::now());
                     }
                 }
+                BatchEvent::Page(..) => {}
                 BatchEvent::Finished(i, r) => {
                     let secs = started[i]
                         .lock()

@@ -17,7 +17,7 @@
 
   <meta property="og:type" content="website">
   <meta property="og:site_name" content="Compressed JPG">
-  <meta property="og:title" content="Compressed JPG – intelligente JPEG-Optimierung">
+  <meta property="og:title" content="Compressed JPG – smart perceptual JPEG optimization">
   <meta property="og:description" content="Fotos oft etwa halb so groß, ohne sichtbaren Unterschied. Gleiche Pixelmaße, Metadaten bleiben. Kostenlos, Open Source, offline. macOS, Windows, Linux.">
   <meta property="og:url" content="https://marduk4all.github.io/compressed-jpg/de/">
   <meta property="og:image" content="https://marduk4all.github.io/compressed-jpg/images/social-preview.jpg">
@@ -40,7 +40,7 @@
     "applicationCategory": "MultimediaApplication",
     "applicationSubCategory": "Bildkompression",
     "operatingSystem": "macOS, Windows, Linux",
-    "softwareVersion": "0.3.3",
+    "softwareVersion": "0.4.0",
     "license": "https://github.com/Marduk4all/compressed-jpg#license",
     "isAccessibleForFree": true,
     "offers": { "@type": "Offer", "price": "0", "priceCurrency": "EUR" },
@@ -58,6 +58,7 @@
       "Profil Verlustfrei: JPEGs pixelgenau neu verpacken",
       "Optimierte progressive Kodierung",
       "Eingabe JPEG, PNG, TIFF, WebP, GIF und BMP",
+      "PDF zu JPG: ein Bild je Seite in der Originalauflösung",
       "Qualitätskontrolle mit Ampel (ΔE, PSNR) und Vorher-Nachher-Ansicht",
       "Stapelverarbeitung, Ablegen auf dem Programmsymbol",
       "Desktop-App und Kommandozeile"
@@ -88,7 +89,7 @@
 
 <header class="top">
   <div class="wrap">
-    <a class="brand" href="./"><img src="../images/icon-256.png" alt="" width="72" height="72"><span>Compressed JPG <small><span class="dash">– </span>Intelligente JPEG-Optimierung</small></span></a>
+    <a class="brand" href="./"><img src="../images/icon-256.png" alt="" width="72" height="72"><span>Compressed JPG <small lang="en"><span class="dash">– </span>Smart perceptual JPEG optimization</small></span></a>
     <nav aria-label="Hauptmenü">
       <a href="#stufen">Verfahren</a>
       <a href="#start">Download</a>
@@ -205,6 +206,7 @@
     <p>Fotos oder Ordner ins Fenster ziehen. Aus <code>urlaub.jpg</code> wird <code>Compressed JPG/urlaub_c.jpg</code>, das Original bleibt unverändert.</p>
     <ul class="facts">
       <li>Nimmt JPEG, PNG, TIFF, WebP, GIF und BMP.</li>
+      <li>Macht aus PDFs ein JPEG je Seite, in der Originalauflösung.</li>
       <li>Verkleinert und dreht nie. EXIF, XMP, IPTC und Farbprofil bleiben.</li>
       <li>Ampel für Farbe und PSNR, dazu eine Vorher-Nachher-Ansicht.</li>
       <li>Reines Rust, keine Telemetrie.</li>

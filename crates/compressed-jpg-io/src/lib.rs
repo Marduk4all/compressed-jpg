@@ -1,20 +1,23 @@
-//! Ein- und Ausgabe: Bilder laden (JPEG, PNG, TIFF, WebP, GIF, BMP),
-//! Metadaten übernehmen, Ausgabepfad `Compressed JPG/<Name>_c.jpg` im Ordner
-//! des Originals, sicheres Schreiben.
+//! Ein- und Ausgabe: Bilder laden (JPEG, PNG, TIFF, WebP, GIF, BMP) und
+//! PDF-Seiten rendern, Metadaten übernehmen, Ausgabepfad
+//! `Compressed JPG/<Name>_c.jpg` (PDF: Ordner `Compressed JPG/<Name>/` mit
+//! einem Bild je Seite) im Ordner des Originals, sicheres Schreiben.
 
 use std::path::{Path, PathBuf};
 
 pub mod decode;
 pub mod exif;
 pub mod jpeg_markers;
+pub mod pdf;
+mod pdf_jpeg;
 pub mod write;
 
 pub use decode::{Loaded, load, load_bytes};
-pub use write::{with_metadata, write_new};
+pub use write::{PageFolder, is_marked, mark, with_metadata, write_new};
 
 /// Dateiendungen, die als Eingabe angenommen werden (klein geschrieben).
-pub const EXTENSIONS: [&str; 9] = [
-    "jpg", "jpeg", "jpe", "png", "tif", "tiff", "webp", "gif", "bmp",
+pub const EXTENSIONS: [&str; 10] = [
+    "jpg", "jpeg", "jpe", "png", "tif", "tiff", "webp", "gif", "bmp", "pdf",
 ];
 
 /// Unterordner neben dem Original, in den die Ergebnisse geschrieben werden.
@@ -30,12 +33,20 @@ pub fn supported(p: &Path) -> bool {
         .is_some_and(|e| EXTENSIONS.contains(&e.to_ascii_lowercase().as_str()))
 }
 
+/// Ist die Eingabe eine PDF (Ergebnis: ein Ordner mit einem Bild je Seite)?
+pub fn is_pdf(p: &Path) -> bool {
+    p.extension().is_some_and(|e| e.eq_ignore_ascii_case("pdf"))
+}
+
 /// Liegt die Datei in einem Ergebnis-Ordner (`…/Compressed JPG/…`)?
-/// Solche Dateien sind eigene Ausgaben und werden nicht erneut bearbeitet.
+/// Solche Dateien sind eigene Ausgaben (für Bewertungswerkzeuge).
 pub fn is_output(p: &Path) -> bool {
-    p.parent()
-        .and_then(|d| d.file_name())
-        .is_some_and(|n| n == OUTPUT_DIR)
+    let named = |d: Option<&Path>| {
+        d.and_then(|d| d.file_name())
+            .is_some_and(|n| n == OUTPUT_DIR)
+    };
+    // Seitenbilder liegen eine Ebene tiefer: `Compressed JPG/<PDF>/…`.
+    named(p.parent()) || (!is_pdf(p) && named(p.parent().and_then(Path::parent)))
 }
 
 fn output_candidate(input: &Path, n: u32) -> PathBuf {
@@ -44,6 +55,13 @@ fn output_candidate(input: &Path, n: u32) -> PathBuf {
         .file_stem()
         .map(|s| s.to_string_lossy().into_owned())
         .unwrap_or_else(|| "image".to_string());
+    if is_pdf(input) {
+        return if n == 1 {
+            dir.join(stem)
+        } else {
+            dir.join(format!("{stem}-{n}"))
+        };
+    }
     if n == 1 {
         dir.join(format!("{stem}{SUFFIX}.jpg"))
     } else {
@@ -52,7 +70,8 @@ fn output_candidate(input: &Path, n: u32) -> PathBuf {
 }
 
 /// Ausgabepfad: `ordner/foto.png` → `ordner/Compressed JPG/foto_c.jpg`.
-/// Gibt es die Datei schon, `foto_c-2.jpg` usw. – es wird nie überschrieben.
+/// Bei PDFs der Seitenordner: `bericht.pdf` → `Compressed JPG/bericht`.
+/// Gibt es das Ziel schon, `foto_c-2.jpg` usw. – es wird nie überschrieben.
 /// Der Unterordner wird erst beim Schreiben angelegt ([`write_new`]).
 pub fn compressed_path(input: &Path) -> PathBuf {
     (1..)
@@ -78,7 +97,8 @@ pub fn compressed_paths(inputs: &[PathBuf]) -> Vec<PathBuf> {
 }
 
 /// Dateien und Ordner (rekursiv) zu einer sortierten Liste unterstützter
-/// Eingaben auflösen; eigene Ausgaben werden übersprungen.
+/// Eingaben auflösen. Beim Durchsuchen werden Ergebnis-Ordner übersprungen;
+/// ausdrücklich übergebene Dateien und Ordner werden immer angenommen.
 pub fn expand_inputs(paths: impl IntoIterator<Item = PathBuf>) -> Vec<PathBuf> {
     fn walk(dir: &Path, out: &mut Vec<PathBuf>) {
         let Ok(rd) = std::fs::read_dir(dir) else {
@@ -111,7 +131,6 @@ pub fn expand_inputs(paths: impl IntoIterator<Item = PathBuf>) -> Vec<PathBuf> {
             out.push(p);
         }
     }
-    out.retain(|p| !is_output(p));
     out
 }
 
@@ -131,6 +150,7 @@ mod tests {
     fn supported_extensions_ignore_case() {
         assert!(supported(Path::new("A.JPG")));
         assert!(supported(Path::new("b.WebP")));
+        assert!(supported(Path::new("c.PDF")));
         assert!(!supported(Path::new("c.heic")));
         assert!(!supported(Path::new("noext")));
     }
@@ -146,6 +166,19 @@ mod tests {
         std::fs::write(out.join("foto_c.jpg"), b"x").unwrap();
         assert_eq!(compressed_path(&input), out.join("foto_c-2.jpg"));
         std::fs::remove_dir_all(&dir).unwrap();
+    }
+
+    #[test]
+    fn pdf_gets_its_own_folder() {
+        let got = compressed_paths(&["x/a.pdf".into(), "x/a.PDF".into()]);
+        assert_eq!(
+            got,
+            vec![
+                Path::new("x").join(OUTPUT_DIR).join("a"),
+                Path::new("x").join(OUTPUT_DIR).join("a-2"),
+            ]
+        );
+        assert!(is_output(Path::new("x/Compressed JPG/a/a_01.jpg")));
     }
 
     #[test]
@@ -184,6 +217,9 @@ mod tests {
             got,
             vec![dir.join("a.png"), dir.join("b.jpg"), sub.join("c.tif")]
         );
+        // ausdrücklich übergeben: auch ein Ergebnis wird angenommen
+        let again = dir.join(OUTPUT_DIR).join("a_c.jpg");
+        assert_eq!(expand_inputs([again.clone()]), vec![again]);
         std::fs::remove_dir_all(&dir).unwrap();
     }
 }

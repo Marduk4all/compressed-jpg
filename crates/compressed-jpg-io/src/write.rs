@@ -3,7 +3,7 @@
 //! überschreiben).
 
 use std::io::Write;
-use std::path::Path;
+use std::path::{Path, PathBuf};
 
 use compressed_jpg_core::{AppSegment, Error, Metadata};
 
@@ -35,6 +35,29 @@ fn icc_segments(icc: &[u8]) -> Vec<AppSegment> {
         .collect()
 }
 
+/// Kommentar (COM), den jedes verlustbehaftet erzeugte Ergebnis trägt – daran
+/// wird ein erneutes Komprimieren erkannt.
+const LOSSY_MARK: &[u8] = b"Compressed JPG (lossy)";
+
+fn is_mark(s: &AppSegment) -> bool {
+    s.marker == 0xFE && s.data == LOSSY_MARK
+}
+
+/// Stammt das Bild aus einer verlustbehafteten Kompression dieses Programms?
+pub fn is_marked(meta: &Metadata) -> bool {
+    meta.segments.iter().any(is_mark)
+}
+
+/// Kennung ergänzen (nur einmal).
+pub fn mark(meta: &mut Metadata) {
+    if !is_marked(meta) {
+        meta.segments.push(AppSegment {
+            marker: 0xFE,
+            data: LOSSY_MARK.to_vec(),
+        });
+    }
+}
+
 /// Segmente, die in die Ausgabe kommen.
 fn output_segments(meta: &Metadata, strip: bool) -> Vec<AppSegment> {
     let mut segs: Vec<AppSegment> = if strip {
@@ -43,7 +66,7 @@ fn output_segments(meta: &Metadata, strip: bool) -> Vec<AppSegment> {
         // Neuverpacken fest, wie die Farbkanäle zu deuten sind.
         meta.segments
             .iter()
-            .filter(|s| jpeg_markers::is_icc(s) || s.marker == 0xEE)
+            .filter(|s| jpeg_markers::is_icc(s) || s.marker == 0xEE || is_mark(s))
             .cloned()
             .collect()
     } else {
@@ -142,9 +165,81 @@ pub fn write_new(path: &Path, bytes: &[u8]) -> Result<(), Error> {
     r.map_err(Error::Io)
 }
 
+/// Neuer Ordner für die Seiten einer PDF: Die Bilder entstehen in einem
+/// `*.part`-Ordner, der erst am Ende umbenannt wird – bei Abbruch oder Fehler
+/// bleibt nichts Halbes zurück. Ein vorhandenes Ziel wird nie überschrieben.
+pub struct PageFolder {
+    target: PathBuf,
+    part: PathBuf,
+    done: bool,
+}
+
+impl PageFolder {
+    pub fn create(target: &Path) -> Result<Self, Error> {
+        if target.exists() {
+            return Err(exists(target));
+        }
+        let mut name = target.file_name().unwrap_or_default().to_os_string();
+        name.push(format!(".{}.part", std::process::id()));
+        let part = target.with_file_name(name);
+        if let Some(dir) = part.parent() {
+            std::fs::create_dir_all(dir)?;
+        }
+        std::fs::create_dir(&part)?;
+        Ok(PageFolder {
+            target: target.to_path_buf(),
+            part,
+            done: false,
+        })
+    }
+
+    /// Datei in den Ordner schreiben.
+    pub fn add(&self, name: &std::ffi::OsStr, data: &[u8]) -> Result<(), Error> {
+        std::fs::write(self.part.join(name), data)?;
+        Ok(())
+    }
+
+    /// Ordner an sein Ziel schieben.
+    pub fn commit(mut self) -> Result<(), Error> {
+        if self.target.exists() {
+            return Err(exists(&self.target));
+        }
+        std::fs::rename(&self.part, &self.target)?;
+        self.done = true;
+        Ok(())
+    }
+}
+
+impl Drop for PageFolder {
+    fn drop(&mut self) {
+        if !self.done {
+            // Nur der selbst angelegte Arbeitsordner
+            let _ = std::fs::remove_dir_all(&self.part);
+        }
+    }
+}
+
+fn exists(target: &Path) -> Error {
+    Error::Io(std::io::Error::new(
+        std::io::ErrorKind::AlreadyExists,
+        format!("{} already exists", target.display()),
+    ))
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn mark_survives_stripping_and_is_set_once() {
+        let mut meta = Metadata::default();
+        assert!(!is_marked(&meta));
+        mark(&mut meta);
+        mark(&mut meta);
+        assert_eq!(meta.segments.len(), 1);
+        let jpeg = with_metadata(&[0xFF, 0xD8, 0xFF, 0xD9], &meta, true).unwrap();
+        assert!(jpeg.windows(LOSSY_MARK.len()).any(|w| w == LOSSY_MARK));
+    }
 
     fn fake_jpeg() -> Vec<u8> {
         let mut v = vec![0xFF, 0xD8];

@@ -11,11 +11,16 @@ publish = false
 
 [dependencies]
 compressed-jpg-core.workspace = true
+compressed-jpg-codec.workspace = true
 jpeg-decoder.workspace = true
 png.workspace = true
 tiff.workspace = true
 image-webp.workspace = true
 gif.workspace = true
+hayro.workspace = true
+
+[dev-dependencies]
+jpeg-encoder.workspace = true
 
 [lints]
 workspace = true

@@ -26,7 +26,7 @@ Exec=$HOME/.local/bin/compressed-jpg-gui %F
 Icon=compressed-jpg
 Terminal=false
 Categories=Office;Graphics;
-MimeType=image/jpeg;image/png;image/tiff;image/webp;image/gif;image/bmp;inode/directory;
+MimeType=image/jpeg;image/png;image/tiff;image/webp;image/gif;image/bmp;application/pdf;inode/directory;
 DESKTOP
 command -v update-desktop-database >/dev/null && update-desktop-database "$data/applications" || true
 echo "Installiert: $data/applications/compressed-jpg.desktop"

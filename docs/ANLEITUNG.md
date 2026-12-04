@@ -38,8 +38,8 @@ Tipp: `xattr -dr com.apple.quarantine ` (mit Leerzeichen am Ende) tippen und die
 
 ## Desktop-App
 
-1. **Fotos hinzufügen:** Fotos oder ganze Ordner (samt Unterordnern) auf die große Ablagefläche oder das Programmsymbol (Finder, Dock) ziehen oder **Bilder laden …** klicken. Die Kompression startet sofort.
-2. **Ergebnis:** Aus jedem Foto wird `<Name>_c.jpg` im Unterordner `Compressed JPG` neben dem Original. Gibt es den Namen schon, wird `_c-2.jpg` usw. verwendet; nichts wird überschrieben, Originale bleiben unverändert. Ordner namens `Compressed JPG` werden beim Einlesen übersprungen, Ergebnisse werden also nie doppelt komprimiert.
+1. **Fotos hinzufügen:** Fotos oder ganze Ordner (samt Unterordnern) auf die große Ablagefläche oder das Programmsymbol (Finder, Dock) ziehen oder **Dateien laden …** klicken. Die Kompression startet sofort.
+2. **Ergebnis:** Aus jedem Foto wird `<Name>_c.jpg` im Unterordner `Compressed JPG` neben dem Original. Gibt es den Namen schon, wird `_c-2.jpg` usw. verwendet; nichts wird überschrieben, Originale bleiben unverändert. Beim Durchsuchen eines Ordners werden Ordner namens `Compressed JPG` übersprungen, Ergebnisse werden also nicht versehentlich doppelt komprimiert. Ein direkt abgelegtes Ergebnis (etwa eine Seite aus einer PDF) wird erneut bearbeitet, mit Warnung: Jeder weitere Durchlauf verliert Qualität, die Verluste addieren sich, und ΔE/PSNR vergleichen nur mit der abgelegten Datei, nicht mit dem Original. Erkannt werden Ergebnisse an einem kurzen Kommentar im JPEG (er bleibt auch beim Entfernen der Metadaten). Für kleinere Dateien besser das Original mit `small` komprimieren.
 3. **Stand:** Die Liste zeigt jedes Foto mit Größe vorher → nachher und Ersparnis. Mit eingeschalteter Qualitätskontrolle auch Farbabweichung (ΔE) und PSNR mit Ampel. Die Leiste unten zeigt, wie viele Fotos fertig sind und wie viel Platz bisher gespart wurde.
 4. **Abbrechen** stoppt sofort; laufende Fotos werden als abgebrochen markiert, halb geschriebene Dateien bleiben nicht zurück. **Abgebrochene fortsetzen** bearbeitet den Rest. **Liste leeren** leert die Liste.
 5. **Sprache:** EN / DE oben rechts.
@@ -114,8 +114,17 @@ Rückgabewert: 0 = alle Dateien in Ordnung, 1 = mindestens eine Datei fehlgeschl
 | WebP | verlustbehaftet und verlustfrei; bei Animationen das erste Bild |
 | GIF | bei Animationen das erste Bild |
 | BMP | unkomprimiert 24/32 Bit oder 8 Bit mit Palette |
+| PDF | jede Seite wird ein JPEG, siehe [PDF zu JPG](#pdf-zu-jpg) |
 
 Heraus kommt immer ein Standard-JPEG. Graustufenbilder werden zu Graustufen-JPEGs.
+
+## PDF zu JPG
+
+Eine PDF wie ein Foto ablegen (oder in der Kommandozeile angeben). Aus `bericht.pdf` wird der Ordner `Compressed JPG/bericht/` mit `bericht_01.jpg`, `bericht_02.jpg` … – ein Bild je Seite. Ein vorhandener Ordner wird nie überschrieben (`bericht-2` …).
+
+- **Auflösung:** wie im Original. Eine gescannte Seite bekommt genau die Pixelmaße ihres Scans. Seiten ohne große Bilder (Text, Zeichnungen) haben keine eigene Auflösung und werden mit 300 dpi gerendert; Seiten mit großen Bildern **und** sichtbarem Text mindestens mit 300 dpi. Sehr große Seiten werden auf 100 Megapixel begrenzt, mit Hinweis.
+- **Qualität:** Jede Seite durchläuft mit dem gewählten Profil dieselbe Suche wie ein Foto. Jede Seite wird geschrieben; die Mindestersparnis gilt hier nicht. Die JPEGs sind oft deutlich größer als die PDF – das ist normal. Bei reinen Textseiten wird das Ziel manchmal nicht erreicht; sie werden dann in höchster Qualität geschrieben, mit Hinweis.
+- **Grenzen:** PDFs mit Kennwort zum Öffnen lassen sich nicht lesen. Einzelne seltene PDF-Effekte (bestimmte Transparenzen) können anders aussehen – wichtige Seiten ansehen. Die JPEGs sind in sRGB.
 
 ## Tipps
 
