@@ -153,4 +153,4 @@ Siehe [CONTRIBUTING.md](CONTRIBUTING.md) (Englisch). Plan und Entwurfsentscheidu
 
 Compressed JPG ist freie Software, wahlweise unter [MIT](LICENSE-MIT) oder [Apache-2.0](LICENSE-APACHE), privat und gewerblich nutzbar. Lizenzen der verwendeten Bibliotheken: [THIRD_PARTY_LICENSES.txt](THIRD_PARTY_LICENSES.txt).
 
-Weitere Projekte desselben Autors: [Compressed PDF](https://marduk4all.github.io/compressed-pdf/de/) · [Leveled Audio](https://marduk4all.github.io/leveled-audio/de/) · [Ducked Audio](https://marduk4all.github.io/ducked-audio/de/)
+Weitere Projekte desselben Autors: [Compressed PDF](https://marduk4all.github.io/compressed-pdf/de/) · [Leveled Audio](https://marduk4all.github.io/leveled-audio/de/) · [TIU Audio Ducker](https://marduk4all.github.io/tiu-audio-ducker/de/)

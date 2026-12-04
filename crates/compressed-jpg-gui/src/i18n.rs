@@ -1,6 +1,6 @@
 //! Sprache der Oberfläche: Englisch (Start) oder Deutsch, live umschaltbar
 //! über die Flaggen-Knöpfe oben rechts (FRAMEWORK.md §6).
-//! Herkunft: Ducked Audio / Compressed PDF, `crates/*-gui/src/i18n.rs` (MIT OR Apache-2.0).
+//! Herkunft: TIU Audio Ducker / Compressed PDF, `crates/*-gui/src/i18n.rs` (MIT OR Apache-2.0).
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub enum Lang {

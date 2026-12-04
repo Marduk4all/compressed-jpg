@@ -61,5 +61,5 @@ Gesamtplan und Meilensteine: `PLAN.md` (verbindlich; Abweichungen dort nachtrage
 
 ## Verwandte Projekte
 - Leveled Audio – `/Volumes/2TB extern/Claude Projekte/2026 Test`
-- Ducked Audio – `/Volumes/2TB extern/Claude Projekte/2026 Ducker`
+- TIU Audio Ducker – `/Volumes/2TB extern/Claude Projekte/2026 Ducker`
 - Compressed PDF – `/Volumes/2TB extern/Claude Projekte/2026 Compressed PDF` (Referenz für GUI, Website, Workflows)

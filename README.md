@@ -153,4 +153,4 @@ See [CONTRIBUTING.md](CONTRIBUTING.md). Plan and design decisions (German): [PLA
 
 Compressed JPG is free software, dual-licensed under [MIT](LICENSE-MIT) or [Apache-2.0](LICENSE-APACHE), for personal and commercial use. Third-party licenses: [THIRD_PARTY_LICENSES.txt](THIRD_PARTY_LICENSES.txt).
 
-More projects by the same author: [Compressed PDF](https://marduk4all.github.io/compressed-pdf/) · [Leveled Audio](https://marduk4all.github.io/leveled-audio/) · [Ducked Audio](https://marduk4all.github.io/ducked-audio/)
+More projects by the same author: [Compressed PDF](https://marduk4all.github.io/compressed-pdf/) · [Leveled Audio](https://marduk4all.github.io/leveled-audio/) · [TIU Audio Ducker](https://marduk4all.github.io/tiu-audio-ducker/)
