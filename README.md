@@ -155,4 +155,4 @@ See [CONTRIBUTING.md](CONTRIBUTING.md). Plan and design decisions (German): [PLA
 
 TIU Compressed JPG is free software, dual-licensed under [MIT](LICENSE-MIT) or [Apache-2.0](LICENSE-APACHE), for personal and commercial use. Third-party licenses: [THIRD_PARTY_LICENSES.txt](THIRD_PARTY_LICENSES.txt).
 
-More projects by the same author: [Compressed PDF](https://marduk4all.github.io/compressed-pdf/) · [TIU Audio Leveler](https://marduk4all.github.io/tiu-audio-leveler/) · [TIU Audio Ducker](https://marduk4all.github.io/tiu-audio-ducker/)
+More projects by the same author: [TIU Compressed PDF](https://marduk4all.github.io/tiu-compressed-pdf/) · [TIU Audio Leveler](https://marduk4all.github.io/tiu-audio-leveler/) · [TIU Audio Ducker](https://marduk4all.github.io/tiu-audio-ducker/)
